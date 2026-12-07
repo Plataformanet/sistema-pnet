@@ -6,4 +6,4 @@ Status: Rascunho → Em revisão → Aprovada → Em implementação → Conclu�
 
 | Feature | Pasta | Status | Última atualização |
 | --- | --- | --- | --- |
-| Serviços unificados (remoção do `BillableService`) | [001-servicos-unificados](001-servicos-unificados/) | Aprovada | 2026-12-07 |
+| Serviços unificados (remoção do `BillableService`) | [001-servicos-unificados](001-servicos-unificados/) | Em implementação | 2026-12-07 |
