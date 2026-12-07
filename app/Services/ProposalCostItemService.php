@@ -42,7 +42,6 @@ class ProposalCostItemService
                     Arr::only($data, ['cost_type_id', 'notary_id', 'description', 'date', 'amount', 'notes']),
                     [
                         'type' => CostItemTypeEnum::MANUAL,
-                        'generates_receipt' => false,
                         'bill_path' => $billPath,
                     ],
                 )));

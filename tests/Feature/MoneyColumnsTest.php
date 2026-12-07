@@ -48,6 +48,7 @@ it('guarda todo dinheiro do tenant em unsignedBigInteger, menos os saldos das co
     ['account_payables', 'total'],
     ['account_receivables', 'total'],
     ['installments', 'value'],
+    ['quote_service', 'amount'],
 ]);
 
 it('mantém os totais de pagar e receber anuláveis', function (string $table) {

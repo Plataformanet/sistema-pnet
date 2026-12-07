@@ -15,7 +15,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Fase 1: banco
 
-- [ ] 1. `database/migrations/central/2026_12_04_100000_make_documents_require_services.php` (criar)
+- [x] 1. `database/migrations/central/2026_12_04_100000_make_documents_require_services.php` (criar)
 
   * **Tipo:** migration central, query builder, idempotente (P-05).
   * **Mudança:** `up()`, nesta ordem:
@@ -28,7 +28,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     `down()`: tira o ID de `services` do `requires_modules` de `documents` (`null` se ficar vazio) e insere só as permissões que faltarem, no módulo `documents`, com os `display_name` de `2026_10_06_173656_seed_core_permissions.php`, como faz o `down()` de `2026_10_28_100002_seed_crm_module_and_permissions.php:108-130` (`permissions.name` é único). Não muda `plan_modules` nem `tenant_modules`. O PHPDoc explica o motivo.
   * **Por quê:** a dependência Documentações → Serviços e a correção dos planos e tenants que já existem (J5).
 
-- [ ] 2. `database/migrations/tenant/2026_12_04_100001_replace_billable_services_with_services.php` (criar)
+- [x] 2. `database/migrations/tenant/2026_12_04_100001_replace_billable_services_with_services.php` (criar)
 
   * **Tipo:** migration de tenant (schema), que pode rodar de novo.
   * **Mudança:** `up()`:
@@ -44,7 +44,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     5. apaga `quote_service`.
   * **Por quê:** catálogo único por referência (D1, D3), sem recibo por serviço, e um deploy que pode ser retomado depois de uma falha (seção Deploy).
 
-- [ ] 3. `database/migrations/tenant/2026_12_04_100002_sync_services_permissions_and_remove_billable.php` (criar)
+- [x] 3. `database/migrations/tenant/2026_12_04_100002_sync_services_permissions_and_remove_billable.php` (criar)
 
   * **Tipo:** migration de tenant (permissões). Faz o mesmo que `2026_10_28_100009_sync_crm_permissions_and_remove_contracts.php`, **sem** os models do Spatie (V6).
   * **Mudança:** `up()`:
@@ -56,22 +56,22 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     `down()`: só limpa o cache. O PHPDoc diz que as permissões voltam por `tenants:sync-permissions` depois de reverter a central.
   * **Por quê:** levar `services.*` ao tenant que ganhou o módulo e tirar as permissões removidas (J5, P-05), sem copiar a V6 (D-01).
 
-- [ ] 4. `app/Models/Service.php` (alterar)
+- [x] 4. `app/Models/Service.php` (alterar)
 
   * **Mudança:** adiciona `HasFactory`; `scopeAvailable(Builder $query)` (`status = true`; o soft delete já exclui os removidos); `scopeOrdered(Builder $query)` (`orderBy('name')`); `isAvailable(): bool` (`$this->status && ! $this->trashed()`).
   * **Por quê:** a regra de disponibilidade num lugar só (J3, J4). A factory é usada pelos testes.
 
-- [ ] 5. `database/factories/ServiceFactory.php`, `database/factories/ServiceCategoryFactory.php` (criar) e `app/Models/ServiceCategory.php` (alterar)
+- [x] 5. `database/factories/ServiceFactory.php`, `database/factories/ServiceCategoryFactory.php` (criar) e `app/Models/ServiceCategory.php` (alterar)
 
   * **Mudança:** factory de `Service` com `service_category_id` de `ServiceCategory::factory()`, `name`, `sku` único, `cost_value`, `sell_value`, `fees` em centavos e `status = true`, mais o estado `inactive()`. O serviço excluído é criado nos testes com `delete()` e conferido com `->trashed()`. Factory de `ServiceCategory` com `name` e `status = true`. `ServiceCategory` ganha `HasFactory`.
   * **Por quê:** os testes de J1 a J5 precisam criar serviços.
 
-- [ ] 6. `app/Services/ProposalCostItemService.php` (alterar)
+- [x] 6. `app/Services/ProposalCostItemService.php` (alterar)
 
   * **Mudança:** remove `'generates_receipt' => false` da criação da linha manual em `storeManual()` (linha 45).
   * **Por quê:** a coluna sai na migration do item 2. Fica na fase 1 para que a linha manual continue sendo gravada depois do ponto de checagem.
 
-- [ ] 7. `tests/Feature/ServicesUnificationTest.php` (criar)
+- [x] 7. `tests/Feature/ServicesUnificationTest.php` (criar)
 
   * **Montagem da migration central:**
     * roda fora do contexto do tenant: `tenancy()->central(fn () => (require $path)->up())`;
@@ -92,7 +92,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     * o Analista não tem `services.services.create` depois da migration.
   * **Casos de schema:** as tabelas `billable_services`, `quote_billable_service` e `proposal_billable_service` e a coluna `proposal_cost_items.generates_receipt` não existem no tenant.
 
-- [ ] 8. `tests/Feature/MoneyColumnsTest.php` (alterar)
+- [x] 8. `tests/Feature/MoneyColumnsTest.php` (alterar)
 
   * **Mudança:** inclui `quote_service.amount` no dataset das colunas de dinheiro em `unsignedBigInteger`.
 
