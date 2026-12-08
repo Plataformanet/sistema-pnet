@@ -6,14 +6,14 @@ import { ChevronLeft } from "lucide-vue-next";
 import { route } from "ziggy-js";
 import { maskCPF, maskPhone } from "@/lib/masks";
 import QuoteForm from "../components/QuoteForm.vue";
-import type { BillableServiceOption, Option, QuoteDetail, ServiceSelection } from "@/types";
+import type { ServiceOption, Option, QuoteDetail, ServiceSelection } from "@/types";
 
 defineOptions({ layout: TenantLayout });
 
 const props = defineProps<{
     quote: QuoteDetail;
     banks: Array<{ id: number; name: string }>;
-    services: BillableServiceOption[];
+    services: ServiceOption[];
     maritalStatuses: Option<number>[];
 }>();
 

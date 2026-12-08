@@ -9,13 +9,13 @@ import { ChevronLeft } from "lucide-vue-next";
 import { route } from "ziggy-js";
 import FeeResultTable from "../components/FeeResultTable.vue";
 import ServicePicker from "../components/ServicePicker.vue";
-import type { BillableServiceOption, FeeCalculationSummary, ServiceSelection } from "@/types";
+import type { ServiceOption, FeeCalculationSummary, ServiceSelection } from "@/types";
 
 defineOptions({ layout: TenantLayout });
 
 const props = defineProps<{
     calculation: FeeCalculationSummary;
-    services: BillableServiceOption[];
+    services: ServiceOption[];
 }>();
 
 const form = useForm({

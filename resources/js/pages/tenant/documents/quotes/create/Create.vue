@@ -6,14 +6,14 @@ import { ChevronLeft } from "lucide-vue-next";
 import { route } from "ziggy-js";
 import QuoteForm from "../components/QuoteForm.vue";
 import FeeResultTable from "@/pages/tenant/documents/fee-calculator/components/FeeResultTable.vue";
-import type { BillableServiceOption, FeeCalculationSummary, Option, ServiceSelection } from "@/types";
+import type { ServiceOption, FeeCalculationSummary, Option, ServiceSelection } from "@/types";
 
 defineOptions({ layout: TenantLayout });
 
 const props = defineProps<{
     calculation: FeeCalculationSummary;
     banks: Array<{ id: number; name: string }>;
-    services: BillableServiceOption[];
+    services: ServiceOption[];
     maritalStatuses: Option<number>[];
 }>();
 

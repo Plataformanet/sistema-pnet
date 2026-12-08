@@ -41,12 +41,10 @@ const typeLabels: Record<string, string> = {
 
 /**
  * Cobranças que geram recibo: lançamento manual cujo tipo de custo gera
- * recibo (assessoria/motoboy) ou serviço marcado para gerar recibo.
+ * recibo (assessoria/motoboy).
  */
 const receiptableItems = computed(() =>
-    (props.proposal.cost_items ?? []).filter((item) =>
-        item.type === "manual" ? !!item.cost_type?.receipt_type : item.generates_receipt,
-    ),
+    (props.proposal.cost_items ?? []).filter((item) => item.type === "manual" && !!item.cost_type?.receipt_type),
 );
 
 /** Total geral das cobranças, mesmo valor exibido na aba de cobranças. */

@@ -70,9 +70,3 @@ export interface TimelineOption {
     /** Etapas ativas; 0 num banco = usa a timeline padrão. */
     stages_count: number;
 }
-
-export interface BillableService extends CatalogRecord {
-    description: string;
-    price: number;
-    generates_receipt: boolean;
-}

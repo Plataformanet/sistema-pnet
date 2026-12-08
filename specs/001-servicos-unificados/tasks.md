@@ -222,27 +222,27 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Fase 4: frontend (pela `frontend-senior`)
 
-- [ ] 28. `resources/js/types/documents/FeeCalculator.ts` (alterar)
+- [x] 28. `resources/js/types/documents/FeeCalculator.ts` (alterar)
 
   * **Mudança:** `BillableServiceOption` passa a se chamar `ServiceOption`, com `description: string | null` e `is_available: boolean`, e sem `generates_receipt`. O barrel `resources/js/types/index.ts` não muda, porque usa `export * from "./documents/FeeCalculator"`.
   * **Por quê:** contrato novo.
 
-- [ ] 29. `resources/js/types/documents/Catalog.ts` (alterar)
+- [x] 29. `resources/js/types/documents/Catalog.ts` (alterar)
 
   * **Mudança:** remove a interface `BillableService`.
   * **Por quê:** remoção do cadastro.
 
-- [ ] 30. `resources/js/types/documents/Proposal.ts` (alterar)
+- [x] 30. `resources/js/types/documents/Proposal.ts` (alterar)
 
   * **Mudança:** remove `generates_receipt` do tipo da linha de custo.
   * **Por quê:** a coluna sai.
 
-- [ ] 31. `resources/js/pages/tenant/documents/proposals/components/ReceiptsTab.vue` (alterar)
+- [x] 31. `resources/js/pages/tenant/documents/proposals/components/ReceiptsTab.vue` (alterar)
 
   * **Mudança:** a condição da linha 48 passa a ser `item.type === "manual" && !!item.cost_type?.receipt_type`. O comentário das linhas 42-45, que cita o recibo por serviço, é ajustado.
   * **Por quê:** fim do recibo por serviço. O botão some das linhas de serviço, e os recibos já emitidos continuam listados.
 
-- [ ] 32. `resources/js/pages/tenant/documents/fee-calculator/components/ServicePicker.vue` (alterar)
+- [x] 32. `resources/js/pages/tenant/documents/fee-calculator/components/ServicePicker.vue` (alterar)
 
   * **Mudança:** usa `ServiceOption`. Segue as regras de J4:
     * um serviço com `is_available = false` aparece só enquanto estiver marcado, com o `Badge` "inativo", e some da lista se for desmarcado;
@@ -253,17 +253,17 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     O valor do serviço indisponível continua sendo reenviado como está no formulário. O comentário "serviços cobráveis" da linha 11 é ajustado.
   * **Por quê:** J4, com os componentes que já existem (P-13).
 
-- [ ] 33. `resources/js/pages/tenant/documents/quotes/components/QuoteForm.vue`, `quotes/create/Create.vue`, `quotes/edit/Edit.vue` e `fee-calculator/attach/AttachToProposal.vue` (alterar)
+- [x] 33. `resources/js/pages/tenant/documents/quotes/components/QuoteForm.vue`, `quotes/create/Create.vue`, `quotes/edit/Edit.vue` e `fee-calculator/attach/AttachToProposal.vue` (alterar)
 
   * **Mudança:** trocam `BillableServiceOption` por `ServiceOption` nas props.
   * **Por quê:** contrato novo.
 
-- [ ] 34. `resources/js/layouts/tenant-layout/TenantLayout.vue` (alterar)
+- [x] 34. `resources/js/layouts/tenant-layout/TenantLayout.vue` (alterar)
 
   * **Mudança:** remove o objeto do item de menu "Serviços Cobráveis" (`documents.billable_services.view`, linhas 244-248).
   * **Por quê:** remoção do cadastro.
 
-- [ ] 35. `resources/js/pages/tenant/documents/billable-services/**` (apagar)
+- [x] 35. `resources/js/pages/tenant/documents/billable-services/**` (apagar)
 
   * `create/Create.vue`, `edit/Edit.vue`, `list/List.vue`, `list/ActionDropdown.vue`, `list/columns.ts` e `components/BillableServiceForm.vue`.
   * **Por quê:** remoção do cadastro.

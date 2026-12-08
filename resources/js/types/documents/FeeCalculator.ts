@@ -70,12 +70,12 @@ export interface MunicipalityOption {
     itbi_module: string | null;
 }
 
-export interface BillableServiceOption {
+export interface ServiceOption {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     price: number;
-    generates_receipt: boolean;
+    is_available: boolean;
 }
 
 export interface ServiceSelection {

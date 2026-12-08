@@ -142,7 +142,6 @@ export interface ProposalCostItem {
     description?: string | null;
     extra_fee_description?: string | null;
     service_description?: string | null;
-    generates_receipt: boolean;
     amount: number;
     cost_type_id?: number | null;
     notary_id?: number | null;

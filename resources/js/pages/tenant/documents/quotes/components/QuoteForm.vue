@@ -14,13 +14,13 @@ import {
 import ServicePicker from "@/pages/tenant/documents/fee-calculator/components/ServicePicker.vue";
 import { handleMask, maskCPF, maskPhone } from "@/lib/masks";
 import { useForm } from "@inertiajs/vue3";
-import type { BillableServiceOption, Option } from "@/types";
+import type { ServiceOption, Option } from "@/types";
 
 const props = withDefaults(
     defineProps<{
         form: ReturnType<typeof useForm>;
         banks: Array<{ id: number; name: string }>;
-        services: BillableServiceOption[];
+        services: ServiceOption[];
         maritalStatuses: Option<number>[];
         submitText?: string;
     }>(),

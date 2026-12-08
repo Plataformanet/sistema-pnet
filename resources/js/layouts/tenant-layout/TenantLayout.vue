@@ -241,11 +241,6 @@ const sidebarNavigation: TenantSidebarNavigation = {
                     permission: "documents.stages.view",
                     url: "/documents/stages/list",
                 },
-                {
-                    title: "Serviços Cobráveis",
-                    permission: "documents.billable_services.view",
-                    url: "/documents/billable-services/list",
-                },
             ],
         },
         {
