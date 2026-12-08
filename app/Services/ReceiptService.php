@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\CostItemTypeEnum;
 use App\Enums\ReceiptTypeEnum;
 use App\Exceptions\ReceiptNotAllowedException;
 use App\Models\Proposal;
@@ -15,9 +14,9 @@ class ReceiptService
 {
     /**
      * Recibo geral (sem cobrança) ou vinculado a uma cobrança que gera recibo.
-     * O tipo do recibo vinculado vem do tipo de custo da linha (assessoria ou
-     * motoboy); serviços que geram recibo emitem recibo de assessoria. O nome
-     * do cartório é gravado como texto, retrato do momento da emissão.
+     * Só o lançamento manual gera recibo vinculado, e o tipo do recibo vem do
+     * tipo de custo da linha (assessoria ou motoboy). O nome do cartório é
+     * gravado como texto, retrato do momento da emissão.
      *
      * @param  array<string, mixed>  $data
      *
@@ -41,12 +40,8 @@ class ReceiptService
                 throw new ReceiptNotAllowedException;
             }
 
-            $type = $costItem->type === CostItemTypeEnum::MANUAL
-                ? $costItem->costType->receipt_type
-                : ReceiptTypeEnum::ADVISORY;
-
             return $proposal->receipts()->create(array_merge($attributes, [
-                'type' => $type,
+                'type' => $costItem->costType->receipt_type,
                 'proposal_cost_item_id' => $costItem->id,
                 'notary_name' => $costItem->notary?->name,
                 'total_spent' => $attributes['total_spent'] ?? $costItem->amount,

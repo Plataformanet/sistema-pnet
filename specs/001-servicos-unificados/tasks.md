@@ -100,59 +100,59 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Fase 2: domínio e validação
 
-- [ ] 9. `app/Models/Quote.php` (alterar)
+- [x] 9. `app/Models/Quote.php` (alterar)
 
   * **Mudança:** `services()` passa a ser `belongsToMany(Service::class, 'quote_service')->withPivot('amount')->withTrashed()`. Novo método `hasUnavailableServices(): bool`: carrega `services` (com os excluídos) se ainda não estiverem carregados e verifica `isAvailable()` em cada um.
   * **Por quê:** o pivô novo (D1) e a regra de J3 num lugar só.
 
-- [ ] 10. `app/Models/Proposal.php` (alterar)
+- [x] 10. `app/Models/Proposal.php` (alterar)
 
   * **Mudança:** remove o método `billableServices()` (linhas 211-214).
   * **Por quê:** o pivô `proposal_billable_service` sai sem substituto (só recebia gravação e nunca era lido).
 
-- [ ] 11. `app/Models/ProposalCostItem.php` (alterar)
+- [x] 11. `app/Models/ProposalCostItem.php` (alterar)
 
   * **Mudança:** remove `generates_receipt` de `$fillable` (linha 22), de `casts()` (linha 49) e do PHPDoc. `canGenerateReceipt()` passa a devolver `$this->type === CostItemTypeEnum::MANUAL && (bool) $this->costType?->generatesReceipt()`, e o docblock dele (linhas 65-68) deixa de citar o recibo por serviço.
   * **Por quê:** fim do recibo por serviço. A coluna sai na migration do item 2.
 
-- [ ] 12. `app/Services/ServiceCatalogService.php` (alterar)
+- [x] 12. `app/Services/ServiceCatalogService.php` (alterar)
 
   * **Mudança:** novos métodos, com PHPDoc de array shape:
     * `options(Tenant $tenant, array $includeIds = []): Collection`, com itens `array{id: int, name: string, description: ?string, price: int, is_available: bool}`. Lista `Service::available()` unido a `Service::withTrashed()->whereKey($includeIds)`, ordenado por nome, sem repetir.
     * `resolveSelection(array $selection, Tenant $tenant, array $currentAmounts = []): Collection<int, array{service: Service, amount: int}>`. Mesma lógica do `BillableServiceService::resolveSelection` (descarta ID inexistente, remove repetidos), com `Service::withTrashed()`. Valor padrão: o `amount` de `$currentAmounts` (mapa `service_id => amount` do orçamento em edição), se o serviço estiver indisponível e tiver valor gravado; senão, o `sell_value`.
   * **Por quê:** substitui o `BillableServiceService` nas telas e nas Actions (J1, J4).
 
-- [ ] 13. `app/Exceptions/QuoteHasUnavailableServicesException.php` (criar)
+- [x] 13. `app/Exceptions/QuoteHasUnavailableServicesException.php` (criar)
 
   * **Mudança:** exceção de domínio que estende `Exception`, no modelo de `ProposalAlreadyHasFeeEstimateException`, com a mensagem padrão no construtor: `__construct(string $message = 'O orçamento tem serviço inativo ou excluído. Remova esse serviço do orçamento antes de gerar a proposta.')`.
   * **Por quê:** J3, com o sufixo de tipo (P-12) e a mensagem em pt-BR (P-11).
 
-- [ ] 14. `app/Actions/FeeCalculator/ConvertQuoteToProposalAction.php` (alterar)
+- [x] 14. `app/Actions/FeeCalculator/ConvertQuoteToProposalAction.php` (alterar)
 
   * **Mudança:** depois do `match` de status, `if ($quote->hasUnavailableServices()) { throw new QuoteHasUnavailableServicesException; }`, antes de gravar qualquer coisa. Remove `$proposal->billableServices()->sync(...)`. O PHPDoc do `handle()` (linhas 29-31) ganha `@throws QuoteHasUnavailableServicesException`.
   * **Por quê:** J2 e J3.
 
-- [ ] 15. `app/Actions/FeeCalculator/AttachFeeEstimateToProposalAction.php` (alterar)
+- [x] 15. `app/Actions/FeeCalculator/AttachFeeEstimateToProposalAction.php` (alterar)
 
   * **Mudança:** injeta `ServiceCatalogService` no lugar do `BillableServiceService` e usa `resolveSelection()`. Remove o `syncWithoutDetaching`. O docblock da classe (linha 17) deixa de citar o pivô de serviços cobráveis.
   * **Por quê:** catálogo único. O bloqueio de serviço indisponível fica na validação (item 19).
 
-- [ ] 16. `app/Actions/FeeCalculator/CreateQuoteAction.php` e `app/Actions/FeeCalculator/UpdateQuoteAction.php` (alterar)
+- [x] 16. `app/Actions/FeeCalculator/CreateQuoteAction.php` e `app/Actions/FeeCalculator/UpdateQuoteAction.php` (alterar)
 
   * **Mudança:** injetam `ServiceCatalogService` no lugar do `BillableServiceService`. O `UpdateQuoteAction` lê os valores gravados **antes** do `sync()` (`$quote->services->pluck('pivot.amount', 'id')->all()`, carregando a relação, porque hoje ele só carrega `feeEstimate`) e os passa ao `resolveSelection()`. O `sync` no `quote_service` continua com o mesmo formato `[service_id => ['amount' => ...]]`.
   * **Por quê:** J1 e J4.
 
-- [ ] 17. `app/Services/FeeCalculator/CostItemsBuilder.php` (alterar)
+- [x] 17. `app/Services/FeeCalculator/CostItemsBuilder.php` (alterar)
 
   * **Mudança:** o PHPDoc de `$services` passa a ser `iterable<int, array{service: Service, amount: int}>`. Sai a chave `generates_receipt` da linha `SERVICE`. `service_description` recebe `$item['service']->description`, que agora pode ser nulo. A coluna `proposal_cost_items.service_description` já é `nullable` (migration `2026_10_01_200012`).
   * **Por quê:** catálogo único, sem recibo por serviço.
 
-- [ ] 18. `app/Services/ReceiptService.php` (alterar)
+- [x] 18. `app/Services/ReceiptService.php` (alterar)
 
   * **Mudança:** nas linhas 44-46, o `$type` passa a ser sempre `$costItem->costType->receipt_type`. Sai o ramo `ReceiptTypeEnum::ADVISORY` para as linhas não manuais, que deixa de ser alcançável, porque o `canGenerateReceipt()` só aceita a linha manual. O PHPDoc de `store()` (linhas 16-20) é ajustado, e o `use App\Enums\CostItemTypeEnum` sai se ficar sem uso.
   * **Por quê:** fim do recibo por serviço, sem código morto.
 
-- [ ] 19. `app/Http/Requests/StoreQuoteRequest.php`, `app/Http/Requests/UpdateQuoteRequest.php` e `app/Http/Requests/AttachFeeEstimateRequest.php` (alterar)
+- [x] 19. `app/Http/Requests/StoreQuoteRequest.php`, `app/Http/Requests/UpdateQuoteRequest.php` e `app/Http/Requests/AttachFeeEstimateRequest.php` (alterar)
 
   * **Mudança:**
     * o `StoreQuoteRequest` ganha `serviceRule(): Exists`, que devolve `Rule::exists('services', 'id')->where('status', true)->withoutTrashed()`, e usa essa regra em `services.*.id`;
@@ -163,7 +163,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     As consultas rodam no contexto do tenant inicializado pelo HTTP (P-01). Fica na fase 2 porque a regra atual consulta `billable_services`, que a fase 1 apaga.
   * **Por quê:** J1, J4 e o bloqueio de J3 no "Vincular à proposta".
 
-- [ ] 20. `tests/Feature/QuoteFlowTest.php` (alterar)
+- [x] 20. `tests/Feature/QuoteFlowTest.php` (alterar)
 
   * **Mudança:** troca `BillableService::factory()` por `Service::factory()` (com `sell_value`). Para os casos de request, cria um helper com nome único, `quoteRequestErrors(string $class, array $data, ?int $routeId = null): array`, no modelo do `catalogRequestErrors()` (`CatalogRequestTest.php:26`). O helper de lá não é reaproveitado, porque só existe quando aquele arquivo é carregado. Casos novos:
     * J1: o valor padrão é o `sell_value`, e o valor negociado é gravado em `quote_service`;
@@ -174,17 +174,17 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
     * o `StoreQuoteRequest` recusa um serviço inativo e um excluído, com a mensagem "Serviço inválido ou inativo.". Isso confirma que a regra do request e o `scopeAvailable()` concordam;
     * J4: o `UpdateQuoteRequest` aceita o serviço indisponível que já estava no orçamento e recusa um serviço indisponível novo.
 
-- [ ] 21. `tests/Feature/FeeCalculatorTest.php` (alterar)
+- [x] 21. `tests/Feature/FeeCalculatorTest.php` (alterar)
 
   * **Mudança:** o caso da linha 200 passa a montar um `Service` e confere que a linha `SERVICE` do `CostItemsBuilder` não tem `generates_receipt`. Caso novo: o `AttachFeeEstimateRequest` recusa um serviço indisponível.
 
-- [ ] 22. `tests/Feature/ProposalCostItemServiceTest.php` (alterar)
+- [x] 22. `tests/Feature/ProposalCostItemServiceTest.php` (alterar)
 
   * **Mudança:** casos novos:
     * `ReceiptService::store` recusa uma linha `service` com `ReceiptNotAllowedException`;
     * um recibo já emitido para uma linha `service` continua listado: o recibo é criado direto com `$proposal->receipts()->create([...])`, com o `proposal_cost_item_id` da linha `service`, e conferido em `$proposal->receipts`.
 
-- [ ] 23. `tests/Feature/ServiceCatalogServiceTest.php` (criar)
+- [x] 23. `tests/Feature/ServiceCatalogServiceTest.php` (criar)
 
   * **Casos:**
     * `options()` devolve só os disponíveis, ordenados por nome, com `is_available = true`;

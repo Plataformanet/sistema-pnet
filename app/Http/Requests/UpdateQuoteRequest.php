@@ -19,4 +19,17 @@ class UpdateQuoteRequest extends StoreQuoteRequest
             fn ($query) => $query->whereNull('deleted_at')->when($current, fn ($query) => $query->orWhere('id', $current))
         ));
     }
+
+    /**
+     * Os serviços já gravados no orçamento continuam válidos mesmo se ficaram
+     * inativos ou foram excluídos (J4).
+     */
+    protected function serviceRule(): Exists
+    {
+        $currentIds = Quote::find($this->route('id'))?->services()->pluck('services.id')->all() ?? [];
+
+        return Rule::exists('services', 'id')->where(fn ($query) => $query->where(
+            fn ($query) => $query->where(fn ($query) => $query->where('status', true)->whereNull('deleted_at'))->orWhereIn('id', $currentIds)
+        ));
+    }
 }

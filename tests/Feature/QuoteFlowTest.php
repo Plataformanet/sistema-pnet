@@ -10,24 +10,29 @@ use App\Enums\MaritalStatusEnum;
 use App\Enums\QuoteStatusEnum;
 use App\Enums\SupportedStateEnum;
 use App\Exceptions\ProposalAlreadyHasFeeEstimateException;
+use App\Exceptions\QuoteHasUnavailableServicesException;
 use App\Exceptions\QuoteNotOpenException;
 use App\Http\Requests\StoreQuoteRequest;
+use App\Http\Requests\UpdateQuoteRequest;
 use App\Jobs\AttachQuotePdfToProposalJob;
 use App\Mail\ApplicantWelcomeMail;
 use App\Mail\ProposalCreatedMail;
 use App\Mail\QuoteSummaryMail;
 use App\Models\Applicant;
 use App\Models\Bank;
-use App\Models\BillableService;
 use App\Models\FeeCalculation;
 use App\Models\FeeEstimate;
 use App\Models\Proposal;
 use App\Models\Quote;
+use App\Models\Service;
 use App\Models\Stage;
 use App\Models\User;
 use App\Services\ApplicantService;
 use App\Services\QuoteService;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Routing\Redirector;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
@@ -43,7 +48,7 @@ beforeEach(function () {
         return [
             $user,
             Bank::factory()->create(),
-            BillableService::factory()->create(['name' => 'Assessoria', 'price' => 200000, 'generates_receipt' => true]),
+            Service::factory()->create(['name' => 'Assessoria', 'sell_value' => 200000]),
             FeeCalculation::create([
                 'user_id' => $user->id,
                 'type' => CalculationTypeEnum::GENERAL_REGISTRATION,
@@ -87,6 +92,34 @@ function quoteData(array $overrides = []): array
 function createTestQuote(array $overrides = []): Quote
 {
     return app(CreateQuoteAction::class)->handle(quoteData($overrides), test()->calculation, test()->user, test()->tenant);
+}
+
+/**
+ * Valida o Form Request do orçamento, simulando o `{id}` da rota no update.
+ *
+ * @param  class-string<FormRequest>  $class
+ * @param  array<string, mixed>  $data
+ * @return array<string, array<int, string>>
+ */
+function quoteRequestErrors(string $class, array $data, ?int $routeId = null): array
+{
+    $request = $class::create('/', 'POST', $data);
+    $request->setContainer(app())->setRedirector(app(Redirector::class));
+
+    if ($routeId !== null) {
+        $route = new Route('PUT', 'documents/quotes/{id}', fn () => null);
+        $route->bind($request);
+        $route->setParameter('id', (string) $routeId);
+        $request->setRouteResolver(fn () => $route);
+    }
+
+    try {
+        $request->validateResolved();
+    } catch (ValidationException $exception) {
+        return $exception->errors();
+    }
+
+    return [];
 }
 
 test('vincular à proposta cria a estimativa sem validade, as linhas de custo e o serviço', function () {
@@ -287,4 +320,99 @@ test('excluir orçamento em aberto é soft delete', function () {
         expect(Quote::find($quote->id))->toBeNull()
             ->and(Quote::withTrashed()->find($quote->id))->not->toBeNull();
     });
+});
+
+test('J1: sem valor negociado, o serviço entra com o preço de venda', function () {
+    $quote = createTestQuote(['services' => [['id' => $this->service->id, 'amount' => null]]]);
+
+    $this->tenant->run(fn () => expect($quote->services()->first()->pivot->amount)->toBe(200000));
+});
+
+test('J1: o valor negociado é gravado em quote_service e não muda com o preço de venda', function () {
+    $quote = createTestQuote();
+
+    $this->tenant->run(function () use ($quote) {
+        $this->service->update(['sell_value' => 999900]);
+
+        expect(DB::table('quote_service')->where('quote_id', $quote->id)->where('service_id', $this->service->id)->value('amount'))->toBe(150000)
+            ->and($quote->fresh()->services->first()->pivot->amount)->toBe(150000);
+    });
+});
+
+test('J2: a linha de serviço da proposta não permite recibo', function () {
+    $quote = createTestQuote();
+
+    $proposal = app(ConvertQuoteToProposalAction::class)->handle((string) $quote->id, $this->user, $this->tenant);
+
+    $this->tenant->run(function () use ($proposal) {
+        $line = $proposal->costItems()->where('type', CostItemTypeEnum::SERVICE)->firstOrFail();
+
+        expect($line->service_description)->toBe($this->service->description)
+            ->and($line->canGenerateReceipt())->toBeFalse();
+    });
+});
+
+test('J3: serviço indisponível bloqueia a conversão sem gravar nada', function (Closure $makeUnavailable) {
+    $quote = createTestQuote();
+    $before = $this->tenant->run(function () use ($makeUnavailable) {
+        $makeUnavailable($this->service);
+
+        return [Proposal::count(), DB::table('proposal_cost_items')->count()];
+    });
+
+    expect(fn () => app(ConvertQuoteToProposalAction::class)->handle((string) $quote->id, $this->user, $this->tenant))
+        ->toThrow(QuoteHasUnavailableServicesException::class, 'O orçamento tem serviço inativo ou excluído. Remova esse serviço do orçamento antes de gerar a proposta.');
+
+    $this->tenant->run(function () use ($quote, $before) {
+        expect([Proposal::count(), DB::table('proposal_cost_items')->count()])->toBe($before)
+            ->and(FeeEstimate::where('quote_id', $quote->id)->value('proposal_id'))->toBeNull();
+    });
+
+    Queue::assertNothingPushed();
+    Mail::assertNothingOutgoing();
+})->with([
+    'inativo' => [fn (Service $service) => $service->update(['status' => false])],
+    'excluído' => [fn (Service $service) => $service->delete()],
+]);
+
+test('J4: editar com serviço indisponível e valor vazio mantém o valor gravado', function () {
+    $quote = createTestQuote();
+    $this->tenant->run(fn () => $this->service->update(['status' => false]));
+
+    app(UpdateQuoteAction::class)->handle((string) $quote->id, quoteData([
+        'services' => [['id' => $this->service->id, 'amount' => null]],
+    ]), $this->tenant);
+
+    $this->tenant->run(fn () => expect($quote->fresh()->services->first()->pivot->amount)->toBe(150000));
+});
+
+test('o orçamento novo recusa serviço inativo ou excluído', function (Closure $makeUnavailable) {
+    $this->tenant->run(fn () => $makeUnavailable($this->service));
+
+    $errors = quoteRequestErrors(StoreQuoteRequest::class, quoteData());
+
+    expect($errors['services.0.id'])->toBe(['Serviço inválido ou inativo.'])
+        ->and($this->tenant->run(fn () => Service::available()->whereKey($this->service->id)->exists()))->toBeFalse();
+})->with([
+    'inativo' => [fn (Service $service) => $service->update(['status' => false])],
+    'excluído' => [fn (Service $service) => $service->delete()],
+]);
+
+test('o orçamento novo aceita serviço disponível, como o scopeAvailable', function () {
+    expect(quoteRequestErrors(StoreQuoteRequest::class, quoteData()))->toBe([])
+        ->and($this->tenant->run(fn () => Service::available()->whereKey($this->service->id)->exists()))->toBeTrue();
+});
+
+test('J4: a edição aceita o serviço indisponível já gravado e recusa um indisponível novo', function () {
+    $quote = createTestQuote();
+    $other = $this->tenant->run(function () {
+        $this->service->update(['status' => false]);
+
+        return tap(Service::factory()->create())->delete();
+    });
+
+    expect(quoteRequestErrors(UpdateQuoteRequest::class, quoteData(), $quote->id))->toBe([])
+        ->and(quoteRequestErrors(UpdateQuoteRequest::class, quoteData([
+            'services' => [['id' => $this->service->id], ['id' => $other->id]],
+        ]), $quote->id))->toBe(['services.1.id' => ['Serviço inválido ou inativo.']]);
 });

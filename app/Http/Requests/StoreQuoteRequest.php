@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\MaritalStatusEnum;
+use App\Models\Service;
 use App\Rules\CpfRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,7 +40,7 @@ class StoreQuoteRequest extends FormRequest
             'bank_id' => ['required', 'integer', $this->bankRule()],
             'valid_until' => ['required', 'date', 'after_or_equal:today'],
             'services' => ['nullable', 'array'],
-            'services.*.id' => ['required', 'integer', Rule::exists('billable_services', 'id')->withoutTrashed()],
+            'services.*.id' => ['required', 'integer', $this->serviceRule()],
             'services.*.amount' => ['nullable', 'integer', 'min:0'],
         ];
     }
@@ -60,7 +61,7 @@ class StoreQuoteRequest extends FormRequest
             'valid_until.required' => 'A validade é obrigatória.',
             'valid_until.date' => 'Informe uma data de validade válida.',
             'valid_until.after_or_equal' => 'A validade não pode ser anterior a hoje.',
-            'services.*.id.exists' => 'Serviço inválido.',
+            'services.*.id.exists' => 'Serviço inválido ou inativo.',
             'services.*.amount.integer' => 'O valor do serviço é inválido.',
             'services.*.amount.min' => 'O valor do serviço não pode ser negativo.',
         ];
@@ -69,5 +70,14 @@ class StoreQuoteRequest extends FormRequest
     protected function bankRule(): Exists
     {
         return Rule::exists('banks', 'id')->withoutTrashed();
+    }
+
+    /**
+     * Só serviços disponíveis: ativos e não excluídos, como
+     * {@see Service::scopeAvailable()}.
+     */
+    protected function serviceRule(): Exists
+    {
+        return Rule::exists('services', 'id')->where('status', true)->withoutTrashed();
     }
 }

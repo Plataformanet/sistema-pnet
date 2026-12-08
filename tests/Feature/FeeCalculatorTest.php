@@ -10,11 +10,12 @@ use App\Enums\SupportedStateEnum;
 use App\Exceptions\Itbi\ItbiNotConfiguredException;
 use App\Exceptions\RegistryFee\RegistryFeeRejectedException;
 use App\Exceptions\RegistryFee\RegistryFeeUnavailableException;
+use App\Http\Requests\AttachFeeEstimateRequest;
 use App\Http\Requests\CalculateFeesRequest;
-use App\Models\BillableService;
 use App\Models\FeeCalculation;
 use App\Models\ItbiMunicipality;
 use App\Models\ItbiRate;
+use App\Models\Service;
 use App\Models\User;
 use App\Policies\FeeCalculationPolicy;
 use App\Services\FeeCalculationService;
@@ -197,7 +198,7 @@ test('primeiro imóvel é obrigatório na compra em município do módulo 03', f
 });
 
 test('CostItemsBuilder gera atos, taxas extras, serviços e ITBI só quando há ITBI', function () {
-    $service = new BillableService(['name' => 'Assessoria', 'description' => 'Assessoria completa', 'price' => 200000, 'generates_receipt' => true]);
+    $service = new Service(['name' => 'Assessoria', 'description' => 'Assessoria completa', 'sell_value' => 200000]);
     $result = RegistryFeeResultDto::fromArray(apiResult());
     $builder = new CostItemsBuilder;
 
@@ -207,12 +208,40 @@ test('CostItemsBuilder gera atos, taxas extras, serviços e ITBI só quando há 
         ->and($items[0]['amount'])->toBe(150035)
         ->and($items[1]['extra_fee_description'])->toBe('Prenotação')
         ->and($items[2]['amount'])->toBe(150000)
-        ->and($items[2]['generates_receipt'])->toBeTrue()
+        ->and($items[2]['service_description'])->toBe('Assessoria completa')
+        ->and($items[2])->not->toHaveKey('generates_receipt')
         ->and($items[3]['amount'])->toBe(450000);
 
     $annotation = collect($builder->build($result, CalculationTypeEnum::ECONOMIC_VALUE_ANNOTATION, null));
 
     expect($annotation->pluck('type'))->not->toContain(CostItemTypeEnum::ITBI);
+});
+
+test('vincular à proposta recusa serviço indisponível', function () {
+    $proposal = createProposal($this->tenant);
+    [$available, $inactive, $deleted] = $this->tenant->run(fn () => [
+        Service::factory()->create(),
+        Service::factory()->inactive()->create(),
+        tap(Service::factory()->create())->delete(),
+    ]);
+
+    $request = AttachFeeEstimateRequest::create('/', 'POST', [
+        'proposal_id' => $proposal->id,
+        'services' => [['id' => $available->id], ['id' => $inactive->id], ['id' => $deleted->id]],
+    ]);
+    $request->setContainer(app())->setRedirector(app(Redirector::class));
+
+    try {
+        $request->validateResolved();
+        $errors = [];
+    } catch (ValidationException $exception) {
+        $errors = $exception->errors();
+    }
+
+    expect($errors)->toBe([
+        'services.1.id' => ['Serviço inválido ou inativo.'],
+        'services.2.id' => ['Serviço inválido ou inativo.'],
+    ]);
 });
 
 test('o total geral soma cálculo, ITBI e serviços e aparece sempre que houver ITBI ou serviço', function () {

@@ -7,18 +7,18 @@ use App\Models\FeeEstimate;
 use App\Models\Quote;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\BillableServiceService;
+use App\Services\ServiceCatalogService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Cria o orçamento a partir de um cálculo: dados do cliente, estimativa com
- * validade e serviços com o valor efetivo (negociado ou de tabela).
+ * validade e serviços com o valor efetivo (negociado ou preço de venda).
  */
 class CreateQuoteAction
 {
     public function __construct(
-        protected BillableServiceService $billableServiceService,
+        protected ServiceCatalogService $serviceCatalogService,
     ) {}
 
     /**
@@ -35,7 +35,7 @@ class CreateQuoteAction
                 ]));
 
                 $quote->services()->sync(
-                    $this->billableServiceService->resolveSelection($data['services'] ?? [], $tenant)
+                    $this->serviceCatalogService->resolveSelection($data['services'] ?? [], $tenant)
                         ->mapWithKeys(fn (array $item) => [$item['service']->id => ['amount' => $item['amount']]])
                         ->all()
                 );

@@ -21,7 +21,7 @@ class AttachFeeEstimateRequest extends FormRequest
         return [
             'proposal_id' => ['required', 'integer', Rule::exists('proposals', 'id')->withoutTrashed()],
             'services' => ['nullable', 'array'],
-            'services.*.id' => ['required', 'integer', Rule::exists('billable_services', 'id')->withoutTrashed()],
+            'services.*.id' => ['required', 'integer', Rule::exists('services', 'id')->where('status', true)->withoutTrashed()],
             'services.*.amount' => ['nullable', 'integer', 'min:0'],
         ];
     }
@@ -31,7 +31,7 @@ class AttachFeeEstimateRequest extends FormRequest
         return [
             'proposal_id.required' => 'Selecione a proposta.',
             'proposal_id.exists' => 'A proposta selecionada não existe.',
-            'services.*.id.exists' => 'Serviço inválido.',
+            'services.*.id.exists' => 'Serviço inválido ou inativo.',
             'services.*.amount.integer' => 'O valor do serviço é inválido.',
             'services.*.amount.min' => 'O valor do serviço não pode ser negativo.',
         ];

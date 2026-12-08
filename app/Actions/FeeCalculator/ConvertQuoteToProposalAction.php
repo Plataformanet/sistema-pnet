@@ -3,6 +3,7 @@
 namespace App\Actions\FeeCalculator;
 
 use App\Enums\QuoteStatusEnum;
+use App\Exceptions\QuoteHasUnavailableServicesException;
 use App\Exceptions\QuoteNotOpenException;
 use App\Jobs\AttachQuotePdfToProposalJob;
 use App\Models\Proposal;
@@ -28,6 +29,7 @@ class ConvertQuoteToProposalAction
 
     /**
      * @throws QuoteNotOpenException quando o orçamento expirou ou já foi convertido.
+     * @throws QuoteHasUnavailableServicesException quando o orçamento tem serviço inativo ou excluído.
      */
     public function handle(string $quoteId, User $actor, Tenant $tenant): Proposal
     {
@@ -41,6 +43,10 @@ class ConvertQuoteToProposalAction
                     QuoteStatusEnum::OPEN => null,
                 };
 
+                if ($quote->hasUnavailableServices()) {
+                    throw new QuoteHasUnavailableServicesException;
+                }
+
                 $proposal = $this->proposalService->createFromQuote($quote, $actor, $tenant);
                 $estimate = $quote->feeEstimate;
 
@@ -52,10 +58,6 @@ class ConvertQuoteToProposalAction
                     $estimate->itbi_amount,
                     $selection,
                 ));
-
-                $proposal->billableServices()->sync(
-                    $selection->mapWithKeys(fn (array $item) => [$item['service']->id => ['amount' => $item['amount']]])->all()
-                );
 
                 $estimate->update(['proposal_id' => $proposal->id]);
 

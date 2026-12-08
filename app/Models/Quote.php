@@ -77,7 +77,18 @@ class Quote extends Model
 
     public function services(): BelongsToMany
     {
-        return $this->belongsToMany(BillableService::class, 'quote_billable_service')->withPivot('amount')->withTrashed();
+        return $this->belongsToMany(Service::class, 'quote_service')->withPivot('amount')->withTrashed();
+    }
+
+    /**
+     * O orçamento tem algum serviço inativo ou excluído e, por isso, não pode
+     * virar proposta (J3).
+     */
+    public function hasUnavailableServices(): bool
+    {
+        $this->loadMissing('services');
+
+        return $this->services->contains(fn (Service $service) => ! $service->isAvailable());
     }
 
     public function bank(): BelongsTo

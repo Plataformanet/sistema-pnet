@@ -6,7 +6,7 @@ use App\Enums\QuoteStatusEnum;
 use App\Exceptions\QuoteNotOpenException;
 use App\Models\Quote;
 use App\Models\Tenant;
-use App\Services\BillableServiceService;
+use App\Services\ServiceCatalogService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class UpdateQuoteAction
 {
     public function __construct(
-        protected BillableServiceService $billableServiceService,
+        protected ServiceCatalogService $serviceCatalogService,
     ) {}
 
     /**
@@ -28,7 +28,7 @@ class UpdateQuoteAction
     {
         return $tenant->run(function () use ($quoteId, $data, $tenant) {
             return DB::transaction(function () use ($quoteId, $data, $tenant) {
-                $quote = Quote::with('feeEstimate')->lockForUpdate()->findOrFail($quoteId);
+                $quote = Quote::with(['feeEstimate', 'services'])->lockForUpdate()->findOrFail($quoteId);
 
                 if ($quote->status() === QuoteStatusEnum::CONVERTED) {
                     throw new QuoteNotOpenException('Este orçamento já foi convertido em proposta e não pode ser editado.');
@@ -37,8 +37,10 @@ class UpdateQuoteAction
                 $quote->update(CreateQuoteAction::clientAttributes($data));
                 $quote->feeEstimate->update(['valid_until' => $data['valid_until']]);
 
+                $currentAmounts = $quote->services->pluck('pivot.amount', 'id')->all();
+
                 $quote->services()->sync(
-                    $this->billableServiceService->resolveSelection($data['services'] ?? [], $tenant)
+                    $this->serviceCatalogService->resolveSelection($data['services'] ?? [], $tenant, $currentAmounts)
                         ->mapWithKeys(fn (array $item) => [$item['service']->id => ['amount' => $item['amount']]])
                         ->all()
                 );

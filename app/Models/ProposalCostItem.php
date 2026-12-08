@@ -19,7 +19,6 @@ class ProposalCostItem extends Model
         'description',
         'extra_fee_description',
         'service_description',
-        'generates_receipt',
         'amount',
         'cost_type_id',
         'notary_id',
@@ -46,7 +45,6 @@ class ProposalCostItem extends Model
     {
         return [
             'type' => CostItemTypeEnum::class,
-            'generates_receipt' => 'boolean',
             'amount' => 'integer',
             'date' => 'date:Y-m-d',
         ];
@@ -63,16 +61,12 @@ class ProposalCostItem extends Model
     }
 
     /**
-     * Linha que pode gerar recibo: lançamento manual cujo tipo de custo gera
-     * recibo (assessoria/motoboy) ou serviço marcado para gerar recibo.
+     * Linha que pode gerar recibo: só o lançamento manual cujo tipo de custo
+     * gera recibo (assessoria/motoboy).
      */
     public function canGenerateReceipt(): bool
     {
-        if ($this->type === CostItemTypeEnum::MANUAL) {
-            return (bool) $this->costType?->generatesReceipt();
-        }
-
-        return $this->generates_receipt;
+        return $this->type === CostItemTypeEnum::MANUAL && (bool) $this->costType?->generatesReceipt();
     }
 
     public function proposal(): BelongsTo

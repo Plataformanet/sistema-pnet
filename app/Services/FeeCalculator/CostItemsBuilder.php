@@ -4,7 +4,7 @@ namespace App\Services\FeeCalculator;
 
 use App\Enums\CalculationTypeEnum;
 use App\Enums\CostItemTypeEnum;
-use App\Models\BillableService;
+use App\Models\Service;
 use App\Services\RegistryFee\RegistryFeeResultDto;
 use Illuminate\Support\Str;
 
@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 class CostItemsBuilder
 {
     /**
-     * @param  iterable<int, array{service: BillableService, amount: int}>  $services  valor efetivo (negociado ou de tabela)
+     * @param  iterable<int, array{service: Service, amount: int}>  $services  valor efetivo (negociado ou preço de venda)
      * @return array<int, array<string, mixed>>
      */
     public function build(RegistryFeeResultDto $result, CalculationTypeEnum $type, ?int $itbi, iterable $services = []): array
@@ -44,7 +44,6 @@ class CostItemsBuilder
                 'type' => CostItemTypeEnum::SERVICE,
                 'description' => Str::limit($item['service']->name, 188),
                 'service_description' => $item['service']->description,
-                'generates_receipt' => $item['service']->generates_receipt,
                 'amount' => $item['amount'],
             ];
         }

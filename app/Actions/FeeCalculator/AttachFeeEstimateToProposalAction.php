@@ -7,20 +7,21 @@ use App\Models\FeeCalculation;
 use App\Models\FeeEstimate;
 use App\Models\Proposal;
 use App\Models\Tenant;
-use App\Services\BillableServiceService;
 use App\Services\FeeCalculator\CostItemsBuilder;
 use App\Services\RegistryFee\RegistryFeeResultDto;
+use App\Services\ServiceCatalogService;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Vincula um cálculo a uma proposta existente: congela o resultado em
- * `fee_estimates` (sem validade), gera as linhas de custo e anexa os serviços.
+ * `fee_estimates` (sem validade) e gera as linhas de custo, incluindo as dos
+ * serviços escolhidos.
  */
 class AttachFeeEstimateToProposalAction
 {
     public function __construct(
         protected CostItemsBuilder $costItemsBuilder,
-        protected BillableServiceService $billableServiceService,
+        protected ServiceCatalogService $serviceCatalogService,
     ) {}
 
     /**
@@ -38,7 +39,7 @@ class AttachFeeEstimateToProposalAction
                     throw new ProposalAlreadyHasFeeEstimateException;
                 }
 
-                $selection = $this->billableServiceService->resolveSelection($services, $tenant);
+                $selection = $this->serviceCatalogService->resolveSelection($services, $tenant);
 
                 FeeEstimate::create(array_merge(FeeEstimate::attributesFrom($calculation), [
                     'proposal_id' => $proposal->id,
@@ -51,10 +52,6 @@ class AttachFeeEstimateToProposalAction
                     $calculation->itbi_amount,
                     $selection,
                 ));
-
-                $proposal->billableServices()->syncWithoutDetaching(
-                    $selection->mapWithKeys(fn (array $item) => [$item['service']->id => ['amount' => $item['amount']]])->all()
-                );
 
                 return $proposal;
             });

@@ -208,11 +208,6 @@ class Proposal extends Model
         return $this->belongsToMany(Seller::class)->withTimestamps();
     }
 
-    public function billableServices(): BelongsToMany
-    {
-        return $this->belongsToMany(BillableService::class, 'proposal_billable_service')->withPivot('amount')->withTrashed();
-    }
-
     public function feeEstimate(): HasOne
     {
         return $this->hasOne(FeeEstimate::class);

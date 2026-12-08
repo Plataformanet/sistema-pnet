@@ -162,6 +162,33 @@ test('cobrança que não gera recibo é bloqueada', function () {
     ], $this->tenant);
 })->throws(ReceiptNotAllowedException::class);
 
+test('linha de serviço não gera recibo', function () {
+    $line = $this->tenant->run(fn () => $this->proposal->costItems()->create(['type' => CostItemTypeEnum::SERVICE, 'description' => 'Assessoria', 'amount' => 150000]));
+
+    app(ReceiptService::class)->store((string) $this->proposal->id, [
+        'proposal_cost_item_id' => $line->id,
+        'name' => 'Maria',
+        'document' => '52998224725',
+        'date' => '2026-10-01',
+    ], $this->tenant);
+})->throws(ReceiptNotAllowedException::class);
+
+test('recibo já emitido para uma linha de serviço continua listado', function () {
+    $this->tenant->run(function () {
+        $line = $this->proposal->costItems()->create(['type' => CostItemTypeEnum::SERVICE, 'description' => 'Assessoria', 'amount' => 150000]);
+        $receipt = $this->proposal->receipts()->create([
+            'proposal_cost_item_id' => $line->id,
+            'type' => ReceiptTypeEnum::ADVISORY,
+            'name' => 'Maria',
+            'document' => '52998224725',
+            'total_spent' => 150000,
+            'date' => '2026-10-01',
+        ]);
+
+        expect($this->proposal->fresh()->receipts->pluck('id')->all())->toContain($receipt->id);
+    });
+});
+
 test('recibo geral não precisa de cobrança', function () {
     $receipt = app(ReceiptService::class)->store((string) $this->proposal->id, [
         'name' => 'Maria',
