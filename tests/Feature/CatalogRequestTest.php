@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Requests\StoreBankRequest;
-use App\Http\Requests\StoreBillableServiceRequest;
 use App\Http\Requests\StoreCostTypeRequest;
 use App\Http\Requests\StoreNotaryRequest;
 use App\Http\Requests\StorePropertyTypeRequest;
@@ -107,11 +106,4 @@ test('o tipo de imóvel exige nome com no mínimo 3 caracteres', function () {
     ]);
 
     expect($errors['name'])->toBe(['O nome do tipo de imóvel deve ter no mínimo 3 caracteres.']);
-});
-
-test('o valor do serviço é aceito só em centavos inteiros', function () {
-    $payload = ['name' => 'Assessoria', 'description' => 'Assessoria completa', 'generates_receipt' => true];
-
-    expect(formRequest(StoreBillableServiceRequest::class, array_merge($payload, ['price' => 150000]))->validated('price'))->toBe(150000)
-        ->and(catalogRequestErrors(StoreBillableServiceRequest::class, array_merge($payload, ['price' => '1.500,00'])))->toHaveKey('price');
 });

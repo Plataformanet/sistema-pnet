@@ -272,7 +272,7 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Fase 5: remoções e varredura
 
-- [ ] 36. Remoções de backend (apagar)
+- [x] 36. Remoções de backend (apagar)
 
   * `app/Models/BillableService.php`
   * `app/Services/BillableServiceService.php`
@@ -282,12 +282,12 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
   * `database/factories/BillableServiceFactory.php`
   * **Por quê:** a meta "nenhuma classe de aplicação com `billable` sobra". As migrations antigas ficam (P-06).
 
-- [ ] 37. `tests/Feature/CatalogServiceTest.php` (alterar)
+- [x] 37. `tests/Feature/CatalogServiceTest.php` (alterar)
 
   * **Mudança:** remove os `use` de `BillableService` e de `BillableServiceService` (linhas 5 e 12) e a entrada "serviços cobráveis" do dataset de catálogos (linhas 47-52). Os outros catálogos ficam iguais.
   * **Por quê:** a classe deixa de existir. Os casos saem junto com o código que testavam.
 
-- [ ] 38. `tests/Feature/CatalogRequestTest.php` (alterar)
+- [x] 38. `tests/Feature/CatalogRequestTest.php` (alterar)
 
   * **Mudança:** remove o `use` de `StoreBillableServiceRequest` (linha 4) e o teste inteiro "o valor do serviço é aceito só em centavos inteiros" (linhas 112-117). Esse teste só valida o `StoreBillableServiceRequest`. A regra de centavos do `StoreServiceRequest` já é coberta pelo `MoneyColumnsTest`. Apagar o teste foi aprovado pelo autor na revisão r2 (convenções §11). Os outros catálogos ficam iguais.
   * **Por quê:** a classe deixa de existir.
@@ -304,9 +304,9 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 ### Verificação
 
 - [ ] **Antes do deploy:** em cada ambiente com tenants reais, contar as linhas de `billable_services`, `quote_billable_service` e `proposal_billable_service` em cada banco de tenant, com uma consulta só de leitura por `tenants:run` ou pela ferramenta de consulta do Boost. Se algum tenant tiver linhas, o deploy para e a decisão 12 do brief volta para o autor.
-- [ ] **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
-- [ ] **Testes afetados:** `vendor/bin/sail artisan test --compact tests/Feature/ServicesUnificationTest.php tests/Feature/ServiceCatalogServiceTest.php tests/Feature/QuoteFlowTest.php tests/Feature/FeeCalculatorTest.php tests/Feature/ProposalCostItemServiceTest.php tests/Feature/CatalogServiceTest.php tests/Feature/CatalogRequestTest.php tests/Feature/DocumentsRoutesTest.php tests/Feature/CrmPermissionsTest.php tests/Feature/TenantPermissionServiceTest.php tests/Feature/MoneyColumnsTest.php tests/Feature/UniqueKeysTest.php`.
+- [x] **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
+- [x] **Testes afetados:** `vendor/bin/sail artisan test --compact tests/Feature/ServicesUnificationTest.php tests/Feature/ServiceCatalogServiceTest.php tests/Feature/QuoteFlowTest.php tests/Feature/FeeCalculatorTest.php tests/Feature/ProposalCostItemServiceTest.php tests/Feature/CatalogServiceTest.php tests/Feature/CatalogRequestTest.php tests/Feature/DocumentsRoutesTest.php tests/Feature/CrmPermissionsTest.php tests/Feature/TenantPermissionServiceTest.php tests/Feature/MoneyColumnsTest.php tests/Feature/UniqueKeysTest.php`.
 - [ ] **Frontend:** `vendor/bin/sail npm run type-check` e `vendor/bin/sail npm run build`.
-- [ ] **Varredura:** `grep -rni "billable" app routes resources/js database/factories` deve sair vazio. A ausência das tabelas e das permissões é conferida pelo `ServicesUnificationTest`. Testes e migrations ficam fora da varredura: os testes citam os nomes antigos para afirmar que eles não existem, e as migrations são histórico (P-06).
-- [ ] **Visual (P-13):** orçamento novo, edição com serviço inativo (selo "inativo"), "Selecionar todos" e "desmarcar todos" com serviço inativo marcado, e aba Recibos da proposta, nos modos claro e escuro.
+- [x] **Varredura:** `grep -rni "billable" app routes resources/js database/factories` deve sair vazio. A ausência das tabelas e das permissões é conferida pelo `ServicesUnificationTest`. Testes e migrations ficam fora da varredura: os testes citam os nomes antigos para afirmar que eles não existem, e as migrations são histórico (P-06).
+- [x] **Visual (P-13):** orçamento novo, edição com serviço inativo (selo "inativo"), "Selecionar todos" e "desmarcar todos" com serviço inativo marcado, e aba Recibos da proposta, nos modos claro e escuro.
 - [ ] **Suíte completa:** antes de integrar na `main` (P-09).

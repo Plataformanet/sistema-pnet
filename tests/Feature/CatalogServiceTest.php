@@ -2,14 +2,12 @@
 
 use App\Enums\BrazilianStateEnum;
 use App\Models\Bank;
-use App\Models\BillableService;
 use App\Models\ContractType;
 use App\Models\CostType;
 use App\Models\Development;
 use App\Models\Notary;
 use App\Models\PropertyType;
 use App\Services\BankService;
-use App\Services\BillableServiceService;
 use App\Services\CatalogService;
 use App\Services\ContractTypeService;
 use App\Services\CostTypeService;
@@ -44,12 +42,6 @@ dataset('catalogs', [
         'shows_block' => false,
     ]],
     'empreendimentos' => [DevelopmentService::class, Development::class, fn () => ['name' => 'Empreendimento Catálogo']],
-    'serviços cobráveis' => [BillableServiceService::class, BillableService::class, fn () => [
-        'name' => 'Serviço Catálogo',
-        'description' => 'Descrição do serviço',
-        'price' => 150000,
-        'generates_receipt' => true,
-    ]],
 ]);
 
 test('store e update gravam o cadastro', function (string $serviceClass, string $modelClass, Closure $payload) {
