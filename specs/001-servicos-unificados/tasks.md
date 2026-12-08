@@ -196,22 +196,22 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Fase 3: controllers e rotas
 
-- [ ] 24. `app/Http/Controllers/TenantQuoteController.php` (alterar)
+- [x] 24. `app/Http/Controllers/TenantQuoteController.php` (alterar)
 
   * **Mudança:** injeta `ServiceCatalogService` no lugar do `BillableServiceService`. O método privado `formOptions()` (linha 119) passa a ser `formOptions(?int $currentBankId = null, array $serviceIds = [])`, e só a chave `services` muda: `options(tenant(), $serviceIds)`. O `create` chama sem IDs; o `edit` passa `$quote->services->pluck('id')->all()`. O `->map->only([...])` sai da prop `services`, porque `options()` já devolve arrays no formato do contrato.
   * **Por quê:** contrato do frontend (J1, J4).
 
-- [ ] 25. `app/Http/Controllers/TenantProposalFeeEstimateController.php` (alterar)
+- [x] 25. `app/Http/Controllers/TenantProposalFeeEstimateController.php` (alterar)
 
   * **Mudança:** injeta `ServiceCatalogService`; `services` passa a ser `options(tenant())`, sem `->map->only([...])`.
   * **Por quê:** "Vincular à proposta" com o catálogo único.
 
-- [ ] 26. `app/Http/Controllers/TenantConvertQuoteToProposalController.php` (alterar)
+- [x] 26. `app/Http/Controllers/TenantConvertQuoteToProposalController.php` (alterar)
 
   * **Mudança:** captura `QuoteHasUnavailableServicesException` como já captura `QuoteNotOpenException` (linha 28): `back()` com flash `warning` e a mensagem da exceção.
   * **Por quê:** J3.
 
-- [ ] 27. `routes/tenant.php` (alterar)
+- [x] 27. `routes/tenant.php` (alterar)
 
   * **Mudança:** remove as sete rotas `tenant.documents.billable-services.*` (linhas 422-428) e o `use` do controller.
   * **Por quê:** remoção do cadastro.

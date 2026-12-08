@@ -8,7 +8,6 @@ use App\Http\Controllers\TenantAccountReceivableController;
 use App\Http\Controllers\TenantApplicantLookupController;
 use App\Http\Controllers\TenantBankAccountController;
 use App\Http\Controllers\TenantBankController;
-use App\Http\Controllers\TenantBillableServiceController;
 use App\Http\Controllers\TenantBillingFlowController;
 use App\Http\Controllers\TenantCashFlowController;
 use App\Http\Controllers\TenantClientController;
@@ -419,13 +418,6 @@ Route::middleware([
         Route::delete('/documents/stages/{id}', [TenantStageController::class, 'destroy'])->name('tenant.documents.stages.destroy')->whereNumber('id')->middleware('permission:documents.stages.delete');
         Route::patch('/documents/stages/{id}/restore', [TenantStageController::class, 'restore'])->name('tenant.documents.stages.restore')->whereNumber('id')->middleware('permission:documents.stages.delete');
         Route::patch('/documents/stages/{id}/move', [TenantStageController::class, 'move'])->name('tenant.documents.stages.move')->whereNumber('id')->middleware('permission:documents.stages.edit');
-        Route::get('/documents/billable-services/list', [TenantBillableServiceController::class, 'index'])->name('tenant.documents.billable-services.list')->middleware('permission:documents.billable_services.view');
-        Route::get('/documents/billable-services/create', [TenantBillableServiceController::class, 'create'])->name('tenant.documents.billable-services.create')->middleware('permission:documents.billable_services.create');
-        Route::get('/documents/billable-services/{id}/edit', [TenantBillableServiceController::class, 'edit'])->name('tenant.documents.billable-services.edit')->whereNumber('id')->middleware('permission:documents.billable_services.edit');
-        Route::post('/documents/billable-services/store', [TenantBillableServiceController::class, 'store'])->name('tenant.documents.billable-services.store')->middleware('permission:documents.billable_services.create');
-        Route::put('/documents/billable-services/{id}', [TenantBillableServiceController::class, 'update'])->name('tenant.documents.billable-services.update')->whereNumber('id')->middleware('permission:documents.billable_services.edit');
-        Route::delete('/documents/billable-services/{id}', [TenantBillableServiceController::class, 'destroy'])->name('tenant.documents.billable-services.destroy')->whereNumber('id')->middleware('permission:documents.billable_services.delete');
-        Route::patch('/documents/billable-services/{id}/restore', [TenantBillableServiceController::class, 'restore'])->name('tenant.documents.billable-services.restore')->whereNumber('id')->middleware('permission:documents.billable_services.delete');
 
     });
 });

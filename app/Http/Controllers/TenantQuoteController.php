@@ -10,9 +10,9 @@ use App\Http\Requests\IndexCatalogRequest;
 use App\Http\Requests\StoreQuoteRequest;
 use App\Http\Requests\UpdateQuoteRequest;
 use App\Services\BankService;
-use App\Services\BillableServiceService;
 use App\Services\FeeCalculationService;
 use App\Services\QuoteService;
+use App\Services\ServiceCatalogService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -23,7 +23,7 @@ class TenantQuoteController extends Controller
         protected QuoteService $quoteService,
         protected FeeCalculationService $feeCalculationService,
         protected BankService $bankService,
-        protected BillableServiceService $billableServiceService,
+        protected ServiceCatalogService $serviceCatalogService,
         protected CreateQuoteAction $createQuote,
         protected UpdateQuoteAction $updateQuote,
     ) {}
@@ -76,7 +76,7 @@ class TenantQuoteController extends Controller
     {
         $quote = $this->quoteService->findForDisplay($id, tenant());
 
-        return Inertia::render('tenant/documents/quotes/edit/Edit', array_merge($this->formOptions($quote->bank_id), [
+        return Inertia::render('tenant/documents/quotes/edit/Edit', array_merge($this->formOptions($quote->bank_id, $quote->services->pluck('id')->all()), [
             'quote' => $this->quoteService->present($quote),
         ]));
     }
@@ -114,13 +114,14 @@ class TenantQuoteController extends Controller
     }
 
     /**
+     * @param  array<int, int>  $serviceIds  serviços já gravados no orçamento em edição, listados mesmo se indisponíveis
      * @return array<string, mixed>
      */
-    private function formOptions(?int $currentBankId = null): array
+    private function formOptions(?int $currentBankId = null, array $serviceIds = []): array
     {
         return [
             'banks' => $this->bankService->options(tenant(), $currentBankId)->map->only(['id', 'name']),
-            'services' => $this->billableServiceService->options(tenant())->map->only(['id', 'name', 'description', 'price', 'generates_receipt']),
+            'services' => $this->serviceCatalogService->options(tenant(), $serviceIds),
             'maritalStatuses' => MaritalStatusEnum::options(),
         ];
     }

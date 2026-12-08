@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\FeeCalculator\ConvertQuoteToProposalAction;
+use App\Exceptions\QuoteHasUnavailableServicesException;
 use App\Exceptions\QuoteNotOpenException;
 use App\Models\Proposal;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class TenantConvertQuoteToProposalController extends Controller
 
             return redirect()->route('tenant.documents.proposals.edit', $proposal->id)
                 ->with('success', __('fee_calculator.messages.proposal_created', [], 'pt_BR'));
-        } catch (QuoteNotOpenException $th) {
+        } catch (QuoteNotOpenException|QuoteHasUnavailableServicesException $th) {
             return redirect()->back()->with('warning', $th->getMessage());
         } catch (\Throwable $th) {
             Log::error('Erro ao converter orçamento em proposta: '.$th->getMessage());

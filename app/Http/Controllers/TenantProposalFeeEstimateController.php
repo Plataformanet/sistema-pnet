@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Actions\FeeCalculator\AttachFeeEstimateToProposalAction;
 use App\Exceptions\ProposalAlreadyHasFeeEstimateException;
 use App\Http\Requests\AttachFeeEstimateRequest;
-use App\Services\BillableServiceService;
 use App\Services\FeeCalculationService;
 use App\Services\ProposalService;
+use App\Services\ServiceCatalogService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -16,7 +16,7 @@ class TenantProposalFeeEstimateController extends Controller
 {
     public function __construct(
         protected FeeCalculationService $feeCalculationService,
-        protected BillableServiceService $billableServiceService,
+        protected ServiceCatalogService $serviceCatalogService,
         protected ProposalService $proposalService,
         protected AttachFeeEstimateToProposalAction $attachFeeEstimateToProposal,
     ) {}
@@ -29,7 +29,7 @@ class TenantProposalFeeEstimateController extends Controller
 
         return Inertia::render('tenant/documents/fee-calculator/attach/AttachToProposal', [
             'calculation' => $this->feeCalculationService->present($calculation),
-            'services' => $this->billableServiceService->options(tenant())->map->only(['id', 'name', 'description', 'price', 'generates_receipt']),
+            'services' => $this->serviceCatalogService->options(tenant()),
         ]);
     }
 
