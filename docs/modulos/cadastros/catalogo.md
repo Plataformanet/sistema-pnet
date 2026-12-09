@@ -22,6 +22,8 @@ O sistema precisa gerenciar os itens comercializados pelas empresas operacionais
 2.  **Valores Financeiros Inteiros:** Todos os valores monetários (`cost_value`, `sell_value`, `fees`) são armazenados em formato inteiro correspondente a centavos (ex: R$ 15,50 é salvo no banco como `1550`). Valores negativos são bloqueados.
 3.  **Controle Opcional de Estoque:** No cadastro do produto, o campo `manage_stock` determina se o sistema deve controlar o fluxo de entrada/saída de unidades físicas. Se ativo, o sistema valida e impede transações quando o estoque atual (`current_stock`) atinge limites críticos em relação ao estoque mínimo (`min_stock`).
 4.  **Duração de Serviços:** Serviços possuem indicação estimada de tempo de execução (`duration`) expressa em minutos, utilizada para organização de agendamentos e cálculo de capacidade produtiva.
+5.  **Serviços no orçamento de Documentações:** o catálogo de Serviços é a fonte dos serviços do orçamento da calculadora de emolumentos e do "Vincular à proposta", com o `sell_value` como preço de tabela (o valor pode ser negociado por orçamento). Por isso o módulo Documentações (`documents`) exige o módulo Serviços (`services`) no plano (`modules.requires_modules`). Mudar o `sell_value` não altera os orçamentos que já existem.
+6.  **Serviço disponível:** só um serviço ativo (`status = true`) e não excluído (sem soft delete) pode ser escolhido num orçamento. A regra está em `Service::scopeAvailable()` e `Service::isAvailable()`. Um serviço inativado ou excluído depois continua no orçamento que já o tinha, mas bloqueia a conversão desse orçamento em proposta até ser removido dele.
 
 ---
 
@@ -38,8 +40,8 @@ O sistema precisa gerenciar os itens comercializados pelas empresas operacionais
     *   `name`: String
     *   `sku`: String (Código único de controle)
     *   `barcode`: String (Código de barras único)
-    *   `cost_value`: Integer (Preço de custo em centavos)
-    *   `sell_value`: Integer (Preço de venda em centavos)
+    *   `cost_value`: UnsignedBigInteger (Preço de custo em centavos)
+    *   `sell_value`: UnsignedBigInteger (Preço de venda em centavos)
     *   `manage_stock`: Boolean (default false)
     *   `current_stock`: Integer (nullable)
     *   `min_stock`: Integer (nullable)
@@ -55,12 +57,20 @@ O sistema precisa gerenciar os itens comercializados pelas empresas operacionais
     *   `service_category_id`: BigInt (FK para `service_categories`, onDelete Cascade)
     *   `name`: String
     *   `sku`: String (Código único de serviço)
-    *   `cost_value`: Integer (Custo de operação em centavos)
-    *   `sell_value`: Integer (Preço cobrado ao cliente em centavos)
-    *   `fees`: Integer (Impostos ou taxas associadas)
+    *   `cost_value`: UnsignedBigInteger (Custo de operação em centavos)
+    *   `sell_value`: UnsignedBigInteger (Preço cobrado ao cliente em centavos; preço de tabela no orçamento de Documentações)
+    *   `fees`: UnsignedBigInteger (Impostos ou taxas associadas, em centavos)
     *   `duration`: Integer (Duração estimada em minutos, nullable)
     *   `description`: Text (nullable)
     *   `status`: Boolean (default true)
+    *   `deleted_at`: Timestamp (nullable, soft delete)
+    *   `created_at` / `updated_at`: Timestamps
+*   **Tabela:** `quote_service` (pivô do orçamento de Documentações)
+    *   `id`: BigInt (PK, Auto-increment)
+    *   `quote_id`: BigInt (FK para `quotes`, onDelete Cascade)
+    *   `service_id`: BigInt (FK para `services`, onDelete Restrict)
+    *   `amount`: UnsignedBigInteger (Valor negociado em centavos)
+    *   Único: (`quote_id`, `service_id`)
 
 ### 3.2. Estrutura de Código
 *   **Controllers:** `TenantProductController`, `TenantProductCategoryController`, `TenantServiceController`, `TenantServiceCategoryController` (na pasta `App\Http\Controllers`)

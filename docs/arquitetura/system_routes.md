@@ -359,17 +359,6 @@ Agrupado no menu em "Documentações" (módulo `documents`). Todas as rotas fica
 > *   **`target_id`**: leva a etapa para a posição da etapa alvo (ativa e da mesma timeline), deslocando as que ficam entre as duas. Usado ao arrastar a linha na listagem. As ordens são redistribuídas entre os mesmos valores que as etapas ativas já usam, sem colidir com etapas excluídas.
 > *   A nova ordem só vale para timelines instanciadas depois: `proposal_stages.position` é uma cópia feita na criação da timeline.
 
-#### Serviços Cobráveis (`TenantBillableServiceController`)
-| Método | Rota | Nome da Rota | Middleware de Permissão |
-| :--- | :--- | :--- | :--- |
-| **GET** | `/documents/billable-services/create` | `tenant.documents.billable-services.create` | `permission:documents.billable_services.create` |
-| **GET** | `/documents/billable-services/list` | `tenant.documents.billable-services.list` | `permission:documents.billable_services.view` |
-| **POST** | `/documents/billable-services/store` | `tenant.documents.billable-services.store` | `permission:documents.billable_services.create` |
-| **PUT** | `/documents/billable-services/{id}` | `tenant.documents.billable-services.update` | `permission:documents.billable_services.edit` |
-| **DELETE** | `/documents/billable-services/{id}` | `tenant.documents.billable-services.destroy` | `permission:documents.billable_services.delete` |
-| **GET** | `/documents/billable-services/{id}/edit` | `tenant.documents.billable-services.edit` | `permission:documents.billable_services.edit` |
-| **PATCH** | `/documents/billable-services/{id}/restore` | `tenant.documents.billable-services.restore` | `permission:documents.billable_services.delete` |
-
 #### Propostas (`TenantProposalController`, `TenantApplicantLookupController` e `TenantProposalPdfController`)
 | Método | Rota | Nome da Rota | Middleware de Permissão |
 | :--- | :--- | :--- | :--- |
@@ -453,7 +442,9 @@ Agrupado no menu em "Documentações" (módulo `documents`). Todas as rotas fica
 | **GET** | `/documents/itbi/municipalities/{id}/rate` | `tenant.documents.itbi-municipalities.rates.edit` | `permission:documents.itbi_municipalities.edit` |
 | **PUT** | `/documents/itbi/municipalities/{id}/rate` | `tenant.documents.itbi-municipalities.rates.update` | `permission:documents.itbi_municipalities.edit` |
 
-> `fee-calculator.store` calcula e grava o resultado em `fee_calculations`, redirecionando para `results.show` com o UUID. O navegador nunca carrega os valores calculados. `quotes.convert` cria a proposta a partir do orçamento e bloqueia uma segunda conversão. `quotes.email` envia o resumo com o PDF do orçamento anexado.
+> `fee-calculator.store` calcula e grava o resultado em `fee_calculations`, redirecionando para `results.show` com o UUID. O navegador nunca carrega os valores calculados. `quotes.convert` cria a proposta a partir do orçamento e bloqueia uma segunda conversão. Ela também recusa, com flash `warning`, o orçamento que tem serviço inativo ou excluído. `quotes.email` envia o resumo com o PDF do orçamento anexado.
+>
+> As telas de orçamento (`quotes.create`, `quotes.edit`) e o "Vincular à proposta" (`fee-calculator.attach.create`) listam os serviços do catálogo do módulo Serviços (`ServiceCatalogService::options()`) como dado de apoio da própria tela. Por isso o usuário não precisa de `services.services.view`. A edição lista também os serviços já gravados no orçamento, mesmo que tenham ficado indisponíveis.
 
 #### Protocolos de Registro (`TenantRegistryProtocolController`, `TenantRegistryProtocolProposalSearchController` e `TenantRegistryProtocolProposalPartiesController`)
 | Método | Rota | Nome da Rota | Middleware de Permissão |

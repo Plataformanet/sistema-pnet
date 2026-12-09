@@ -1,5 +1,15 @@
 # PRD — Módulo de Propostas (Proposals)
 
+> **Atualização (2026-12, [`specs/001-servicos-unificados`](../../specs/001-servicos-unificados/design.md)):**
+> o cadastro de serviços cobráveis foi removido: `billable_services`, `BillableService`, as rotas
+> `/documents/billable-services/*`, as permissões `documents.billable_services.*` e os pivôs
+> `quote_billable_service` e `proposal_billable_service`. O orçamento e o "Vincular à proposta" usam o
+> catálogo do módulo Serviços (`services`) pelo pivô `quote_service` (`quote_id`, `service_id`,
+> `amount`), com o `sell_value` como preço de tabela, e o módulo Documentações exige o módulo Serviços.
+> A linha de custo `service` não gera mais recibo (a coluna `proposal_cost_items.generates_receipt`
+> saiu): só a linha manual cujo tipo de custo gera recibo. Os trechos abaixo que ainda citam o cadastro
+> antigo são histórico do requisito.
+
 > **Leia antes:** [`00-visao-geral.md`](00-visao-geral.md) — ordem de implementação e fronteiras entre os módulos.
 
 > Documento para o agente que vai implementar o módulo no sistema novo (PHP 8.5, Laravel 13, Vue 3 + Inertia 2, Tailwind v4 + shadcn-vue). Origem: módulo `propostas` do sistema asdocumentacoes-lv. Referências "B-xx" apontam para [`02-propostas-code-review.md`](02-propostas-code-review.md).
@@ -10,7 +20,7 @@ Este módulo tem um módulo irmão já especificado: **Calculadora de Emolumento
 
 | Documento | Conteúdo |
 |---|---|
-| [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | PRD da calculadora (API de emolumentos, ITBI), serviços cobráveis, orçamento, vínculo com proposta e conversão de orçamento em proposta |
+| [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | PRD da calculadora (API de emolumentos, ITBI), serviços do orçamento, orçamento, vínculo com proposta e conversão de orçamento em proposta |
 | [`03-calculadora-emolumentos-correcoes.md`](03-calculadora-emolumentos-correcoes.md) | Code review/correções da calculadora e do orçamento no legado |
 | [`02-propostas-code-review.md`](02-propostas-code-review.md) | Code review deste módulo no legado |
 
@@ -19,7 +29,7 @@ Este módulo tem um módulo irmão já especificado: **Calculadora de Emolumento
 1. **Ordem**: implemente **este módulo (Propostas) primeiro**. O PRD da calculadora exige que a entidade de proposta já exista (“Não inventar a entidade proposta… se não houver, pare e pergunte”) e usa `proposals`, `banks`, arquivos da proposta e timeline.
 2. **Fronteira de responsabilidade**:
    - **Este PRD é dono de**: `proposals`, proponentes, vendedores, parceiros, imóvel, timeline, documentos, **a tabela de linhas de custo da proposta (`proposal_cost_items`)**, recibos e PDFs da proposta.
-   - **O PRD da calculadora é dono de**: `fee_calculations`, `fee_estimates`, `quotes`, `quote_billable_service`, `billable_services`, `itbi_*`, `CostItemsBuilder`, `AttachFeeEstimateToProposal`, `ConvertQuoteToProposal` e as telas de calculadora/orçamento.
+   - **O PRD da calculadora é dono de**: `fee_calculations`, `fee_estimates`, `quotes`, `quote_service`, `itbi_*`, `CostItemsBuilder`, `AttachFeeEstimateToProposal`, `ConvertQuoteToProposal` e as telas de calculadora/orçamento.
 3. **Nomes compartilhados — use exatamente estes** (definidos no PRD da calculadora; este PRD foi alinhado a eles):
 
    | Conceito | Tabela / classe | Observação |
@@ -27,10 +37,10 @@ Este módulo tem um módulo irmão já especificado: **Calculadora de Emolumento
    | Linhas de custo da proposta | `proposal_cost_items` / `ProposalCostItem` | **uma tabela só** para linhas da calculadora e lançamentos manuais (ver A4) |
    | Tipo da linha | enum `CostItemType` | casos da calculadora (`Emolument`, `ExtraFee`, `Service`, `Itbi`) **+ `Manual`** (este módulo) |
    | Emolumento congelado da proposta | `fee_estimates` / `FeeEstimate` | `Proposal::feeEstimate(): HasOne` |
-   | Serviços cobráveis | `billable_services` / `BillableService` | pivot `proposal_billable_service`; `Proposal::billableServices()` |
+   | Serviços do orçamento | `services` / `Service` (módulo Serviços) | viram linhas `Service` de `proposal_cost_items`; a proposta não tem pivô de serviços |
    | Estado civil | enum `MaritalStatus` (int: `Single=1`, `Married=2`, `Widowed=3`, `JudiciallySeparated=4`, `Divorced=5`) | reutilizar em `applicants`, `sellers` e `quotes` |
    | Edição de valor da linha | `ProposalCostItemController@update` — `PATCH proposals/{proposal}/cost-items/{costItem}` | mesma rota nos dois PRDs |
-   | Dinheiro | `unsignedBigInteger` em **centavos** + `App\Support\Money` / `formatMoney()` (ver A2) | o PRD da calculadora já está alinhado (§2.2.1) — vale para todas as colunas monetárias dos dois módulos, inclusive `proposal_cost_items.amount`, `billable_services.price`, `quote_billable_service.amount`, `fee_calculations.fees_total/itbi_amount`, `fee_estimates.fees_total/itbi_amount`. Alíquotas (`decimal:4`) continuam decimais. Valores vindos da API de emolumentos (reais com centavos) são convertidos para centavos ao gravar |
+   | Dinheiro | `unsignedBigInteger` em **centavos** + `App\Support\Money` / `formatMoney()` (ver A2) | o PRD da calculadora já está alinhado (§2.2.1) — vale para todas as colunas monetárias dos dois módulos, inclusive `proposal_cost_items.amount`, `services.sell_value`, `quote_service.amount`, `fee_calculations.fees_total/itbi_amount`, `fee_estimates.fees_total/itbi_amount`. Alíquotas (`decimal:4`) continuam decimais. Valores vindos da API de emolumentos (reais com centavos) são convertidos para centavos ao gravar |
 
 4. **Camadas**: neste módulo a regra fica em **Services** (sem Repository). O PRD da calculadora usa **Actions** (`CreateQuote`, `ConvertQuoteToProposal`, `AttachFeeEstimateToProposal`) — mantenha como lá está. Mas **as Actions da calculadora não podem duplicar regra de proposta**: `ConvertQuoteToProposal` deve criar a proposta, o proponente e a timeline chamando os Services deste módulo (`ProposalService::createFromQuote`, `ApplicantService::findOrCreateByCpf`, `ProposalTimelineService::instantiate`), e o PDF do orçamento entra como documento via `ProposalDocumentService`.
 5. **Conflito entre os dois PRDs**: em nomes/tabelas compartilhados, vale a tabela acima; em regra de proposta, vale este PRD; em regra de cálculo/orçamento, vale o da calculadora. Se surgir conflito não coberto, **pare e pergunte**.
@@ -97,10 +107,10 @@ Matriz de permissões (implementar em `ProposalPolicy`):
 | `receipts` | `recibos` | recibos |
 | `contract_types` | `contratos` | catálogo; adicionar `requires_financing` (bool) |
 | `cost_types` | `custos` | catálogo; manter `requires_notary` (legado `relacionar_cartorio`) |
-| `proposal_billable_service` | `proposta_servico` | pivot definido no PRD da calculadora (§3) |
+| ~~`proposal_billable_service`~~ | `proposta_servico` | removido em `specs/001-servicos-unificados` (só era gravado, nunca lido) |
 | `fee_estimates` | `emolumentos` | **criada pelo PRD da calculadora** (§6.2); aqui só o relacionamento `Proposal::feeEstimate()` |
 
-Dependências externas ao módulo (reutilizar se existirem no sistema novo): `users`, `banks`(`bancos`), `notaries`(`cartorios`), `developments`(`empreendimentos`), `property_types`(`tipo_imoveis`). Do módulo da calculadora (ver A0): `billable_services`(`servicos`), `quotes`(`orcamentos`), `fee_estimates`(`emolumentos`). Integrações que referenciam `proposal_id` no legado: `protocolo_registros`, `contas_a_pagar`, `contas_a_receber` (fora do escopo; manter FK `nullable` quando forem portadas).
+Dependências externas ao módulo (reutilizar se existirem no sistema novo): `users`, `banks`(`bancos`), `notaries`(`cartorios`), `developments`(`empreendimentos`), `property_types`(`tipo_imoveis`). Do módulo da calculadora (ver A0): `quotes`(`orcamentos`), `fee_estimates`(`emolumentos`). Integrações que referenciam `proposal_id` no legado: `protocolo_registros`, `contas_a_pagar`, `contas_a_receber` (fora do escopo; manter FK `nullable` quando forem portadas).
 
 ### `proposals` (mapeamento de colunas)
 | Nova | Legado | Tipo |
@@ -147,13 +157,13 @@ Dependências externas ao módulo (reutilizar se existirem no sistema novo): `us
 - **proposal_stages**: `proposal_id` FK cascade, `stage_id` FK, `position` (cópia de `order`), `proposal_document_id` nullable, `date` nullable, `notes` nullable, `is_current` bool, `started_at` nullable, `completed_at` nullable; índice `(proposal_id, is_current)`. Substitui as flags legadas `etapa_atual/etapa_iniciada/concluido` (status derivado: `completed_at` ⇒ concluída; `started_at` ⇒ em andamento; senão bloqueada).
 - **proposal_documents**: `proposal_id`, `uploaded_by` (FK users), `owner` enum `DocumentOwner`, `documentable_type/id` nullable (Applicant/Seller a quem o doc pertence — legado `pessoa`), `proposal_stage_id` nullable (legado `etapa`=1), `type` enum `DocumentType` nullable, `title`, `disk`, `path`, `original_name`, `mime_type`, `size`.
 - **proposal_cost_items**:
-  - Colunas-base (PRD da calculadora §6.2, **não renomear**): `proposal_id` FK cascade, `type` string(20) → `CostItemType`, `description`, `extra_fee_description`, `service_description`, `generates_receipt`, `amount` (**`unsignedBigInteger` centavos**, igual ao PRD da calculadora §2.2.1), timestamps, índice `(proposal_id, type)`.
+  - Colunas-base (PRD da calculadora §6.2, **não renomear**): `proposal_id` FK cascade, `type` string(20) → `CostItemType`, `description`, `extra_fee_description`, `service_description`, `amount` (**`unsignedBigInteger` centavos**, igual ao PRD da calculadora §2.2.1), timestamps, índice `(proposal_id, type)`.
   - Colunas acrescentadas por este módulo (todas `nullable`, usadas quando `type = Manual`): `cost_type_id` FK `cost_types`, `notary_id` FK `notaries`, `date`, `notes`, `bill_path` (boleto, legado `anexo_doc`), `proof_path` (comprovante, legado `anexo_comp`).
   - Quem implementar primeiro cria a tabela com **todas** as colunas; o outro módulo reaproveita (o PRD da calculadora já prevê isso na nota do §6.2).
 - **receipts**: `proposal_id`, `proposal_cost_item_id` nullable FK (legado `pagamentos_taxas_id` default 0 sem FK), `type` enum `ReceiptType` (`General`, `Advisory`=Assessoria, `Courier`=Motoboy), `name`, `document` (CPF/CNPJ), `registration_number` (matrícula), `notary_name`, `total_spent` e `amount_deposited` (`unsignedBigInteger` centavos), `date`.
 
 ### Relacionamentos Eloquent (`Proposal`)
-`creator()`, `analyst()`, `bank()`, `contractType()` → BelongsTo; `partners()` → BelongsToMany(User, `proposal_partner`); `applicants()`, `sellers()` → BelongsToMany; `billableServices()` → BelongsToMany(BillableService, `proposal_billable_service`); `property()` → HasOne(ProposalProperty); `feeEstimate()` → HasOne(FeeEstimate); `stages()` → HasMany(ProposalStage)->orderBy('position'); `currentStage()` → HasOne(ProposalStage)->where('is_current', true); `documents()`, `costItems()`, `receipts()` → HasMany. `Applicant`/`Seller`: `proposals()` BelongsToMany, `bankAccount()` MorphOne, `user()` BelongsTo. Scopes: `Proposal::scopeVisibleTo(User $user)`, `scopeWithStatus(ProposalStatus)`.
+`creator()`, `analyst()`, `bank()`, `contractType()` → BelongsTo; `partners()` → BelongsToMany(User, `proposal_partner`); `applicants()`, `sellers()` → BelongsToMany; `property()` → HasOne(ProposalProperty); `feeEstimate()` → HasOne(FeeEstimate); `stages()` → HasMany(ProposalStage)->orderBy('position'); `currentStage()` → HasOne(ProposalStage)->where('is_current', true); `documents()`, `costItems()`, `receipts()` → HasMany. `Applicant`/`Seller`: `proposals()` BelongsToMany, `bankAccount()` MorphOne, `user()` BelongsTo. Scopes: `Proposal::scopeVisibleTo(User $user)`, `scopeWithStatus(ProposalStatus)`.
 
 ## A5. Enums (`app/Enums`)
 - `ProposalStatus` (string): `New`(1 “Nova Proposta”), `InProgress`(2 “Em Andamento”), `AwaitingProperty`(3 “Aguardando Imóvel”), `Canceled`(4 “Cancelada”), `Finished`(5 “Finalizada”), `Restricted`(6 “Com Restrição”). Métodos `label()`, `color()` (badge), `legacyId()` para migração de dados; `manuallySelectable()` → [InProgress, AwaitingProperty, Canceled, Restricted].
@@ -214,7 +224,7 @@ Dependências externas ao módulo (reutilizar se existirem no sistema novo): `us
 - Linhas vindas da calculadora (`Emolument`, `ExtraFee`, `Service`, `Itbi`) são geradas pelo `CostItemsBuilder` do PRD da calculadora (§5.10) — **este módulo não gera essas linhas**, só as exibe, edita o valor e as usa em recibos.
 - Editar valor (modal, `PATCH proposals/{proposal}/cost-items/{costItem}`, *scoped binding*), excluir (só `Manual`; linhas da calculadora só têm o valor editável), e **cliente anexa comprovante** (`proof_path`) somente da própria proposta.
 - Total de emolumentos = soma de `amount` onde `type ∈ {Emolument, ExtraFee}` (mesma regra do PRD da calculadora §5.10).
-- Checkbox “gerar recibo” por linha: Assessoria/Motoboy (manuais, pelo `cost_type`) ou `generates_receipt = true` (serviços).
+- Checkbox “gerar recibo” por linha: só Assessoria/Motoboy (manuais, pelo `cost_type`). O recibo por serviço (`generates_receipt`) foi removido em `specs/001-servicos-unificados`; os recibos já emitidos continuam listados.
 - Aba lista todas as linhas numa única query (`$proposal->costItems()->with(['costType','notary'])`) — sem `merge` de coleções.
 
 ### Recibos (`ReceiptService` + PDFs)

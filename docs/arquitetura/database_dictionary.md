@@ -108,6 +108,8 @@ O catálogo é separado entre bens físicos (Produtos) com controle de estoque e
     *   `fees` (taxas ou tributação associada ao serviço).
     *   `duration` (duração estimada em minutos).
     *   `status` (ativo/inativo).
+    *   Usa soft delete.
+*   **Uso em Documentações:** é o catálogo de serviços do orçamento e do "Vincular à proposta" da calculadora de emolumentos (seção 5.3), com o `sell_value` como preço de tabela. Um serviço **disponível** é ativo (`status = true`) e não excluído (`Service::scopeAvailable()` / `Service::isAvailable()`). Só os disponíveis podem ser escolhidos. Um serviço que ficou indisponível continua no orçamento que já o tinha, mas bloqueia a conversão desse orçamento em proposta. Por isso o módulo `documents` exige o módulo `services` (`modules.requires_modules`).
 
 ---
 
@@ -235,7 +237,6 @@ Todos usam `softDeletes`. Excluir um cadastro em uso não quebra os registros qu
 | `property_types` | `name` (único), `shows_number`, `shows_complement`, `requires_development`, `shows_unit`, `shows_block` | As flags controlam os campos do imóvel na proposta. |
 | `developments` | `name` (único) | Empreendimentos. |
 | `stages` | `bank_id`, `order`, `name`, `has_date`, `date_required`, `has_upload`, `upload_required`, `title_required`, `notes_required`, `completion_deadline_hours`, `alert_deadline_hours`, `shows_property_data`, `shows_registry_protocol` | Etapas da timeline, reordenáveis. As 8 etapas padrão são criadas pela migration `seed_documents_catalogs`, só quando o catálogo está vazio, e formam a timeline padrão. `bank_id` nullable (FK `banks`, `restrictOnDelete`) separa as timelines ([PRD 06](../prd/06-timelines-por-banco.md)) — `NULL` = timeline padrão do sistema, preenchido = timeline personalizada do banco (imutável após a criação). `order` é único entre as etapas ativas da mesma timeline (índice `(bank_id, order)`). |
-| `billable_services` | `name`, `description`, `price`, `generates_receipt` | Serviços cobráveis, vinculados a propostas e orçamentos com valor negociado próprio. |
 
 ### 5.2. Propostas
 
@@ -251,7 +252,6 @@ erDiagram
     PROPOSALS ||--o{ PROPOSAL_DOCUMENTS : "documentos"
     PROPOSALS ||--o{ PROPOSAL_COST_ITEMS : "pagamentos e taxas"
     PROPOSALS ||--o{ RECEIPTS : "recibos"
-    PROPOSALS }o--o{ BILLABLE_SERVICES : "proposal_billable_service"
     PROPOSALS ||--o| FEE_ESTIMATES : "emolumento vinculado"
     PROPOSALS |o--o{ REGISTRY_PROTOCOLS : "protocolos de registro"
     PROPOSAL_STAGES }o--|| STAGES : "stage_id"
@@ -267,7 +267,7 @@ erDiagram
 *   **`proposal_properties`:** imóvel da proposta (1:1), com `property_type_id`, `development_id`, `address`, `number`, `complement`, `block`, `unit`.
 *   **`proposal_stages`:** cópia das etapas para a proposta, com `position`, `is_current`, `started_at`, `completed_at`, `date`, `notes` e `proposal_document_id` (anexo da etapa). A cópia vem da timeline do banco da proposta quando ele tem etapas ativas, senão da timeline padrão ([PRD 06](../prd/06-timelines-por-banco.md)); trocar o banco antes de iniciar o acompanhamento recria a cópia, e "Restaurar acompanhamento" usa a timeline do banco atual.
 *   **`proposal_documents`:** arquivos da proposta, com `owner` (`buyer`, `seller`, `property`, `stage`, `general`), `documentable` (morph opcional: proponente ou vendedor), `proposal_stage_id`, `type` (enum `DocumentType`), `title`, `disk`, `path`, `original_name`, `mime_type`, `size` e `uploaded_by`.
-*   **`proposal_cost_items`:** linhas de pagamentos e taxas, com `type` (`emolument`, `extra_fee`, `service`, `itbi`, `manual`), `amount`, `description`, `extra_fee_description`, `service_description`, `generates_receipt`, `cost_type_id`, `notary_id`, `date`, `notes`, `bill_path` (boleto) e `proof_path` (comprovante). Só as linhas `manual` podem ser removidas.
+*   **`proposal_cost_items`:** linhas de pagamentos e taxas, com `type` (`emolument`, `extra_fee`, `service`, `itbi`, `manual`), `amount`, `description`, `extra_fee_description`, `service_description`, `cost_type_id`, `notary_id`, `date`, `notes`, `bill_path` (boleto) e `proof_path` (comprovante). Só as linhas `manual` podem ser removidas, e só elas geram recibo vinculado, quando o tipo de custo tem `receipt_type`.
 *   **`receipts`:** recibos, com `type` (`general`, `advisory`, `courier`), `proposal_cost_item_id` (opcional), `name`, `document`, `registration_number`, `notary_name` (cópia do nome no momento da emissão), `total_spent`, `amount_deposited`, `date`.
 
 ### 5.3. Calculadora de Emolumentos e Orçamentos
@@ -277,7 +277,7 @@ erDiagram
 *   **`itbi_brackets`:** faixas de valor (módulo `value_brackets`), com `min_value`, `max_value`, `rate`, `discount_amount`, sem sobreposição entre faixas.
 *   **`fee_calculations`:** registro do resultado de um cálculo (id **UUID**), com `user_id`, `type`, `state`, `municipality_ibge_code`, `municipality_name`, `input` (json), `api_result` (json com a resposta bruta da API, em reais, convertida para centavos na leitura por `RegistryFeeResult`), `fees_total`, `itbi_amount` e `expires_at`. Fica no servidor, e o navegador só carrega o id. Expira em 7 dias e é limpo pelo comando `fee-calculations:prune`.
 *   **`quotes`:** orçamento, com `created_by`, dados do cliente (`name`, `cpf`, `email`, `phone`, `profession`, `marital_status`) e `bank_id`. Usa soft delete. O status (`open`, `expired`, `converted`) é calculado a partir de `fee_estimates`.
-*   **`quote_billable_service`:** serviços do orçamento com o valor negociado (`amount`).
+*   **`quote_service`:** serviços do orçamento (`quote_id`, `service_id` → `services`), com o valor negociado (`amount`, centavos). O par (`quote_id`, `service_id`) é único. O nome e a descrição vêm do serviço atual, inclusive excluído; o valor fica congelado no pivô.
 *   **`fee_estimates`:** registro permanente do cálculo vinculado a um orçamento (`quote_id`, único) e/ou a uma proposta (`proposal_id`, único), com `type`, `state`, `municipality_name`, `valid_until` (nulo quando vinculado direto à proposta), `api_result`, `fees_total`, `itbi_amount`. Uma proposta só pode ter um emolumento vinculado.
 
 ### 5.4. Protocolos de Registro e Relatórios

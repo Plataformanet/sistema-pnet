@@ -1,5 +1,15 @@
 # PRD central — Visão geral dos módulos e ordem de implementação
 
+> **Atualização (2026-12, [`specs/001-servicos-unificados`](../../specs/001-servicos-unificados/design.md)):**
+> o cadastro de serviços cobráveis foi removido: `billable_services`, `BillableService`, as rotas
+> `/documents/billable-services/*`, as permissões `documents.billable_services.*` e os pivôs
+> `quote_billable_service` e `proposal_billable_service`. O orçamento e o "Vincular à proposta" usam o
+> catálogo do módulo Serviços (`services`) pelo pivô `quote_service` (`quote_id`, `service_id`,
+> `amount`), com o `sell_value` como preço de tabela, e o módulo Documentações exige o módulo Serviços.
+> A linha de custo `service` não gera mais recibo (a coluna `proposal_cost_items.generates_receipt`
+> saiu): só a linha manual cujo tipo de custo gera recibo. Os trechos abaixo que ainda citam o cadastro
+> antigo são histórico do requisito.
+
 > **Comece por aqui.** Este documento é o ponto de entrada para o agente que vai portar os módulos do
 > sistema asdocumentacoes-lv para o sistema novo. Ele explica o que cada módulo faz, em que ordem os
 > PRDs devem ser seguidos e quem é dono de cada tabela. As regras detalhadas continuam nos PRDs de cada
@@ -19,7 +29,7 @@
 |---|---|---|
 | 1 | [`01-cadastros.md`](01-cadastros.md) | Cria os catálogos (bancos, cartórios, tipos, etapas, serviços) que viram **FKs** de Propostas e da Calculadora. |
 | 2 | [`02-propostas.md`](02-propostas.md) | A Calculadora **exige** que a entidade `proposals` já exista. Este módulo também cria `proposal_cost_items`, os enums compartilhados e os pontos de integração usados pela Calculadora (`ProposalService::createFromQuote`, `ApplicantService::findOrCreateByCpf`, `ProposalDocumentService::storeGenerated`, `Proposal::scopeWithoutFeeEstimate`). |
-| 3 | [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | Reaproveita tudo o que os anteriores criaram: `proposal_cost_items`, `CostItemType`, `MaritalStatus`, `MoneyInput`, `billable_services` e os Services de Propostas. |
+| 3 | [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | Reaproveita tudo o que os anteriores criaram: `proposal_cost_items`, `CostItemType`, `MaritalStatus`, `MoneyInput` e os Services de Propostas. Os serviços do orçamento vêm do catálogo `services` do módulo Serviços. |
 | 4 | [`04-protocolos-registro.md`](04-protocolos-registro.md) | Grava `registry_protocols` (FK opcional para `proposals`) e pendura um painel na timeline da proposta, na etapa com `stages.shows_registry_protocol`. Reaproveita o padrão de Combobox assíncrono de propostas da Calculadora. |
 | 5 | [`05-relatorios.md`](05-relatorios.md) | Somente leitura: lista propostas finalizadas a partir da timeline, dos documentos privados e dos empreendimentos — precisa de tudo isso pronto. Não cria tabela. |
 | 6 | [`06-timelines-por-banco.md`](06-timelines-por-banco.md) | **Alteração sobre o sistema já implementado**: troca a timeline única por uma timeline padrão + uma timeline personalizada por banco. Mexe no catálogo `stages` (Cadastros) e na instanciação da timeline (Propostas), por isso exige os PRDs 01 e 02 prontos. |
@@ -33,8 +43,8 @@ Regras:
    que o módulo seguinte espera.
 3. Dentro de cada módulo, siga as fases do próprio PRD: Cadastros **A8**, Propostas **A8**,
    Calculadora **seção 14**, Protocolos **A8**, Relatórios **A8**, Timelines por banco **A7**.
-4. O CRUD de `billable_services` aparece em dois PRDs (Cadastros A6.8 e Calculadora §5.11). Ele é
-   feito na etapa 1; na etapa 3 (Calculadora §14, passo 4) **só confira** que está completo.
+4. ~~O CRUD de `billable_services` aparece em dois PRDs (Cadastros A6.8 e Calculadora §5.11).~~
+   Removido em `specs/001-servicos-unificados`: os serviços do orçamento vêm do módulo Serviços.
 5. **Decisões pendentes**: os PRDs 04 e 05 têm uma seção **A10** com perguntas que só o usuário pode
    responder. Faça cada pergunta **no início da fase indicada**, registre a resposta no campo
    “Decisão” do próprio PRD e só então implemente a parte afetada. Índice na seção 8.
@@ -43,14 +53,15 @@ Regras:
 
 ### 3.1 Cadastros básicos (Catalogs) — [`01-cadastros.md`](01-cadastros.md)
 
-CRUD administrativo dos oito catálogos de apoio: **bancos, cartórios, tipos de contrato, tipos de custo,
-tipos de imóvel, empreendimentos, etapas da timeline e serviços cobráveis**. Exclusão sempre por soft
+CRUD administrativo dos sete catálogos de apoio: **bancos, cartórios, tipos de contrato, tipos de custo,
+tipos de imóvel, empreendimentos e etapas da timeline** (o oitavo, serviços cobráveis, foi removido em
+`specs/001-servicos-unificados`). Exclusão sempre por soft
 delete, com restauração, sem quebrar propostas e orçamentos que já usam o registro.
 
 - **Dono de**: `banks`, `notaries`, `contract_types`, `cost_types`, `property_types`, `developments`,
   `stages` (tabelas, models, seeders, telas).
 - **Consome**: enums `UserRole` e `ReceiptType` (definidos em Propostas — se ainda não existirem, criar
-  aqui, na fase 1). Schema de `billable_services` vem da Calculadora (§6.2).
+  aqui, na fase 1).
 - **Defeitos do legado**: Parte B do próprio documento.
 
 ### 3.2 Propostas (Proposals) — [`02-propostas.md`](02-propostas.md)
@@ -72,10 +83,9 @@ Estima o custo de registro do imóvel em cartório via **API externa de emolumen
 uma proposta** (vira linhas de custo) ou virar um **orçamento** (PDF, e-mail, edição) que depois é
 **convertido em proposta**.
 
-- **Dono de**: `fee_calculations`, `fee_estimates`, `quotes`, `quote_billable_service`, schema de
-  `billable_services`, `itbi_municipalities`, `itbi_rates`, `itbi_brackets`, `CostItemsBuilder`, Actions
+- **Dono de**: `fee_calculations`, `fee_estimates`, `quotes`, `quote_service`, `itbi_municipalities`, `itbi_rates`, `itbi_brackets`, `CostItemsBuilder`, Actions
   `CreateQuote`, `AttachFeeEstimateToProposal`, `ConvertQuoteToProposal`, telas de calculadora/orçamento.
-- **Consome**: `proposals` e seus Services, `proposal_cost_items`, `banks`, `billable_services`.
+- **Consome**: `proposals` e seus Services, `proposal_cost_items`, `banks`, `services` (módulo Serviços).
 - **Defeitos do legado**: [`03-calculadora-emolumentos-correcoes.md`](03-calculadora-emolumentos-correcoes.md)
   (resumo na seção 12 do PRD).
 
@@ -131,7 +141,7 @@ Use **exatamente** estes nomes. As tabelas completas estão na seção **A0** de
 | Empreendimento | `developments` / `Development` | Cadastros | `proposal_properties.development_id` |
 | Etapa (catálogo) | `stages` / `Stage` | Cadastros | `proposal_stages.stage_id` |
 | Timeline da etapa | `stages.bank_id` (`NULL` = padrão) / `Stage::scopeForTimeline()` | Timelines por banco | `ProposalTimelineService::instantiate()`, tela de etapas |
-| Serviço cobrável | `billable_services` / `BillableService` | Schema: Calculadora · CRUD: Cadastros | `quote_billable_service`, `proposal_billable_service` |
+| Serviço do orçamento | `services` / `Service` | Módulo Serviços | `quote_service` (Calculadora), `CostItemsBuilder` |
 | Linhas de custo da proposta | `proposal_cost_items` / `ProposalCostItem` | Propostas | Calculadora (linhas `Emolument`, `ExtraFee`, `Service`, `Itbi`) |
 | Tipo da linha de custo | enum `CostItemType` | Calculadora + caso `Manual` de Propostas | ambos |
 | Emolumento congelado | `fee_estimates` / `FeeEstimate` | Calculadora | `Proposal::feeEstimate()` |
@@ -165,7 +175,6 @@ e seção **2** de [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.
 | Assunto | Vale o que diz |
 |---|---|
 | Nome de tabela, classe ou rota compartilhada | Tabela da seção 4 deste documento / A0 dos PRDs |
-| Schema de `billable_services` | [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) §6.2 |
 | Regra de catálogo (exclusão, restauração, etapas) | [`01-cadastros.md`](01-cadastros.md) |
 | Regra de proposta | [`02-propostas.md`](02-propostas.md) |
 | Regra de cálculo, ITBI ou orçamento | [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) |

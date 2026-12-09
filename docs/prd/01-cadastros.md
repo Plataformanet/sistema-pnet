@@ -1,5 +1,15 @@
 # PRD — Módulo de Cadastros Básicos (Catalogs)
 
+> **Atualização (2026-12, [`specs/001-servicos-unificados`](../../specs/001-servicos-unificados/design.md)):**
+> o cadastro de serviços cobráveis foi removido: `billable_services`, `BillableService`, as rotas
+> `/documents/billable-services/*`, as permissões `documents.billable_services.*` e os pivôs
+> `quote_billable_service` e `proposal_billable_service`. O orçamento e o "Vincular à proposta" usam o
+> catálogo do módulo Serviços (`services`) pelo pivô `quote_service` (`quote_id`, `service_id`,
+> `amount`), com o `sell_value` como preço de tabela, e o módulo Documentações exige o módulo Serviços.
+> A linha de custo `service` não gera mais recibo (a coluna `proposal_cost_items.generates_receipt`
+> saiu): só a linha manual cujo tipo de custo gera recibo. Os trechos abaixo que ainda citam o cadastro
+> antigo são histórico do requisito.
+
 > **Leia antes:** [`00-visao-geral.md`](00-visao-geral.md) — ordem de implementação e fronteiras entre os módulos.
 
 > Documento para o agente que vai implementar o módulo no sistema novo (PHP 8.5, Laravel 13, Vue 3 + Inertia 2, Tailwind v4 + shadcn-vue). Origem: os cadastros de apoio do sistema asdocumentacoes-lv — **tipos de custo, tipos de contrato, tipos de imóvel, empreendimentos, etapas da timeline, bancos, cartórios e serviços**. Referências "B-xx" apontam para a **Parte B** deste documento (defeitos do legado).
@@ -9,7 +19,7 @@
 | Documento | Conteúdo |
 |---|---|
 | [`02-propostas.md`](02-propostas.md) | PRD de Propostas — **consome** `banks`, `contract_types`, `cost_types`, `stages`, `notaries`, `developments`, `property_types` |
-| [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | PRD da Calculadora + Orçamento — define o schema de `billable_services` (§6.2) e o CRUD (§5.11); consome `banks` |
+| [`03-calculadora-emolumentos.md`](03-calculadora-emolumentos.md) | PRD da Calculadora + Orçamento — consome `banks` |
 | [`02-propostas-code-review.md`](02-propostas-code-review.md) | Code review de Propostas no legado (os achados de autorização valem também aqui — ver B-C1) |
 
 Regras de convivência:
@@ -17,7 +27,7 @@ Regras de convivência:
 1. **Ordem**: implemente **este módulo primeiro**, depois Propostas, depois Calculadora. Propostas e Calculadora precisam das FKs para estes catálogos já existirem.
 2. **Fronteira de responsabilidade**:
    - **Este PRD é dono de**: `banks`, `notaries`, `contract_types`, `cost_types`, `property_types`, `developments`, `stages` (catálogo) — tabelas, models, seeders, telas de CRUD.
-   - **`billable_services`**: o **schema** é o do PRD da calculadora (§6.2) — **usar idêntico, sem renomear**. A tela de CRUD está descrita aqui (A6.8) e repete o §5.11 de lá; se já tiver sido feita pelo módulo da calculadora, só conferir.
+   - ~~**`billable_services`**~~: removido em `specs/001-servicos-unificados`; os serviços do orçamento vêm do catálogo `services` do módulo Serviços.
    - **O PRD de Propostas continua dono** das tabelas que *referenciam* estes catálogos: `proposals`, `proposal_properties`, `proposal_stages`, `proposal_cost_items`, `receipts`.
 3. **Nomes compartilhados — use exatamente estes**:
 
@@ -30,12 +40,12 @@ Regras de convivência:
    | Tipo de imóvel | `property_types` / `PropertyType` | `property-types.*` | `proposal_properties.property_type_id` |
    | Empreendimento | `developments` / `Development` | `developments.*` | `proposal_properties.development_id` |
    | Etapa (catálogo) | `stages` / `Stage` | `stages.*` | `proposal_stages.stage_id` |
-   | Serviço cobrável | `billable_services` / `BillableService` | `billable-services.*` | `quote_billable_service`, `proposal_billable_service` |
+   | Serviço do orçamento | `services` / `Service` (módulo Serviços) | `services.services.*` | `quote_service` |
    | Tipo de recibo | enum `ReceiptType` (PRD de Propostas) | — | reutilizado em `cost_types.receipt_type` |
    | Papel | enum `UserRole` (PRD de Propostas, A3) | — | Gate deste módulo |
-   | Dinheiro | `unsignedBigInteger` em **centavos** + `App\Support\Money` / `formatMoney()` / `MoneyInput.vue` | — | `billable_services.price` |
+   | Dinheiro | `unsignedBigInteger` em **centavos** + `App\Support\Money` / `formatMoney()` / `MoneyInput.vue` | — | `services.sell_value`, `quote_service.amount` |
 
-4. **Conflito entre PRDs**: em nome/tabela compartilhado vale a tabela acima; no schema de `billable_services` vale o PRD da calculadora; em regra de proposta vale o PRD de Propostas. Se surgir conflito não coberto, **pare e pergunte**.
+4. **Conflito entre PRDs**: em nome/tabela compartilhado vale a tabela acima; em regra de proposta vale o PRD de Propostas. Se surgir conflito não coberto, **pare e pergunte**.
 
 ## A1. Objetivo
 Portar os oito cadastros básicos (CRUD administrativo) para o sistema novo, nomeados em inglês, com Form Requests, autorização real, exclusão segura (soft delete, sem cascata sobre dados de propostas) e sem números mágicos — corrigindo os defeitos da Parte B e deixando os catálogos prontos para os módulos de Propostas e Calculadora.
@@ -70,7 +80,7 @@ Implementação: um Gate `manage-catalogs` (`fn (User $user) => $user->role === 
 | `property_types` | `tipo_imoveis` | flags renomeadas; `empreendimento` → `requires_development` |
 | `developments` | `empreendimentos` | `nome_empreendimento` → `name` |
 | `stages` | `etapas` | colunas já fixadas no PRD de Propostas (A4) + 2 flags de exibição |
-| `billable_services` | `servicos` | schema do PRD da calculadora §6.2 |
+| ~~`billable_services`~~ | `servicos` | removido em `specs/001-servicos-unificados`: os serviços vêm do módulo Serviços (`services`) |
 | — | `tabelas` (PRICE/SAC) | **não portar**: vira enum `AmortizationTable` (PRD de Propostas) |
 | — | `etapas_default` / `EtapasDefault` | **não portar**: migration comentada, model órfão (B-B3) |
 
@@ -238,7 +248,11 @@ Fora do escopo: `conta_bancarias.banco` e `conta_bancos.banco` guardam o **nome*
 - Listagem: ordem, nome, data (Sim/Não, “obrigatória”), upload (idem), conclusão (h), alerta (h), em uso.
 - Seed: `StageSeeder` a partir de `database/seeders/EtapaSeeder.php` / base de produção, com **`trim` nos nomes** (o seeder legado grava espaços e tabs à esquerda — B-M3) e normalizando a etapa “Saque de FGTS” (`has_date = 0` e `date_required = 1` → decidir com o usuário qual vale). Ativas hoje, por ordem: 1 Cadastro/Aprovação, 2 Solicitação de Engenharia, 3 Saque de FGTS, 4 Entrevista, 5 Conformidade, 6 Assinatura de Escritura, 7 Envio para Registro, 8 Finalização. Marcar `shows_property_data` na etapa 2 e `shows_registry_protocol` na etapa 7 (equivalente ao comportamento fixo do legado).
 
-### A6.8 Serviços (`billable_services`)
+### A6.8 Serviços (`billable_services`) — removido
+
+> Removido em `specs/001-servicos-unificados`: o orçamento usa o catálogo do módulo Serviços, e o recibo
+> por serviço deixou de existir. O texto abaixo é o requisito original.
+
 Idêntico ao PRD da calculadora §5.11:
 - Campos: `name` obrigatório `max:191`; `description` obrigatório (“Pequena descrição”); `price` obrigatório `integer|min:0` em **centavos** via `MoneyInput` (o legado converte string com `Utils::format_coin_sql` e grava `double` — B-M5); `generates_receipt` Switch “Gerar recibo”, default desligado.
 - Listagem: serviço, descrição, valor (`formatMoney`), gera recibo, em uso.

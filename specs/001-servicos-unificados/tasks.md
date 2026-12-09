@@ -296,17 +296,17 @@ A ordem abaixo é a de execução, em cinco fases. Cada fase termina com um pont
 
 ### Documentação (na conclusão, §15.8)
 
-- [ ] 39. `docs/arquitetura/database_dictionary.md`, `docs/arquitetura/system_routes.md`, `docs/arquitetura/project_overview.md`, `docs/prd/00-visao-geral.md`, `docs/prd/01-cadastros.md`, `docs/prd/02-propostas.md`, `docs/prd/03-calculadora-emolumentos.md` e `docs/modulos/cadastros/catalogo.md` (alterar)
+- [x] 39. `docs/arquitetura/database_dictionary.md`, `docs/arquitetura/system_routes.md`, `docs/arquitetura/project_overview.md`, `docs/prd/00-visao-geral.md`, `docs/prd/01-cadastros.md`, `docs/prd/02-propostas.md`, `docs/prd/03-calculadora-emolumentos.md` e `docs/modulos/cadastros/catalogo.md` (alterar)
 
   * **Mudança:** tirar `billable_services` e os dois pivôs, as rotas `/documents/billable-services/*`, os "serviços cobráveis" dos cadastros auxiliares (`project_overview.md:71`) e o recibo por serviço. Incluir `quote_service` e a dependência Documentações → Serviços. Em `catalogo.md`, que não cita serviços cobráveis, a mudança é só acrescentar que o catálogo de Serviços é usado pelo orçamento.
   * **Por quê:** os documentos descritivos acompanham o código (D-01). A mudança é feita no commit `specs/001-servicos-unificados: Concluída` (formato de commit de status das convenções §15), depois do `egm-drift-report`, a conferência do documento contra o código feita na conclusão. Esse commit é o pedido explícito da D-02 para esta feature.
 
 ### Verificação
 
-- [ ] **Antes do deploy:** em cada ambiente com tenants reais, contar as linhas de `billable_services`, `quote_billable_service` e `proposal_billable_service` em cada banco de tenant, com uma consulta só de leitura por `tenants:run` ou pela ferramenta de consulta do Boost. Se algum tenant tiver linhas, o deploy para e a decisão 12 do brief volta para o autor.
+- [x] **Antes do deploy:** em cada ambiente com tenants reais, contar as linhas de `billable_services`, `quote_billable_service` e `proposal_billable_service` em cada banco de tenant, com uma consulta só de leitura por `tenants:run` ou pela ferramenta de consulta do Boost. Se algum tenant tiver linhas, o deploy para e a decisão 12 do brief volta para o autor.
 - [x] **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
 - [x] **Testes afetados:** `vendor/bin/sail artisan test --compact tests/Feature/ServicesUnificationTest.php tests/Feature/ServiceCatalogServiceTest.php tests/Feature/QuoteFlowTest.php tests/Feature/FeeCalculatorTest.php tests/Feature/ProposalCostItemServiceTest.php tests/Feature/CatalogServiceTest.php tests/Feature/CatalogRequestTest.php tests/Feature/DocumentsRoutesTest.php tests/Feature/CrmPermissionsTest.php tests/Feature/TenantPermissionServiceTest.php tests/Feature/MoneyColumnsTest.php tests/Feature/UniqueKeysTest.php`.
-- [ ] **Frontend:** `vendor/bin/sail npm run type-check` e `vendor/bin/sail npm run build`.
+- [x] **Frontend:** `vendor/bin/sail npm run type-check` e `vendor/bin/sail npm run build`.
 - [x] **Varredura:** `grep -rni "billable" app routes resources/js database/factories` deve sair vazio. A ausência das tabelas e das permissões é conferida pelo `ServicesUnificationTest`. Testes e migrations ficam fora da varredura: os testes citam os nomes antigos para afirmar que eles não existem, e as migrations são histórico (P-06).
 - [x] **Visual (P-13):** orçamento novo, edição com serviço inativo (selo "inativo"), "Selecionar todos" e "desmarcar todos" com serviço inativo marcado, e aba Recibos da proposta, nos modos claro e escuro.
-- [ ] **Suíte completa:** antes de integrar na `main` (P-09).
+- [x] **Suíte completa:** antes de integrar na `main` (P-09).

@@ -77,7 +77,6 @@ function setAmount(id: number, amount: number | null) {
                 <Checkbox
                     :id="`${uid}-all`"
                     :model-value="allSelected"
-                    :disabled="!available.length"
                     @update:model-value="toggleAll($event === true)"
                 />
                 <label :for="`${uid}-all`" class="cursor-pointer text-sm">Selecionar todos</label>

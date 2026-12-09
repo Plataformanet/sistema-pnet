@@ -1,5 +1,15 @@
 # PRD — Módulo Calculadora de Emolumentos (com ITBI, Serviços e Orçamento)
 
+> **Atualização (2026-12, [`specs/001-servicos-unificados`](../../specs/001-servicos-unificados/design.md)):**
+> o cadastro de serviços cobráveis foi removido: `billable_services`, `BillableService`, as rotas
+> `/documents/billable-services/*`, as permissões `documents.billable_services.*` e os pivôs
+> `quote_billable_service` e `proposal_billable_service`. O orçamento e o "Vincular à proposta" usam o
+> catálogo do módulo Serviços (`services`) pelo pivô `quote_service` (`quote_id`, `service_id`,
+> `amount`), com o `sell_value` como preço de tabela, e o módulo Documentações exige o módulo Serviços.
+> A linha de custo `service` não gera mais recibo (a coluna `proposal_cost_items.generates_receipt`
+> saiu): só a linha manual cujo tipo de custo gera recibo. Os trechos abaixo que ainda citam o cadastro
+> antigo são histórico do requisito.
+
 > **Leia antes:** [`00-visao-geral.md`](00-visao-geral.md) — ordem de implementação e fronteiras entre os módulos.
 
 > **Documento escrito para o agente que vai implementar o módulo em outro sistema.**
@@ -43,7 +53,7 @@ Escolher UF + município (IBGE)
 Entra nesta entrega:
 
 1. Calculadora (3 tipos de cálculo) e exibição do resultado.
-2. Cadastros de apoio: **municípios de ITBI**, **alíquotas de ITBI** (4 módulos de cálculo) e **serviços cobráveis**.
+2. Cadastros de apoio: **municípios de ITBI**, **alíquotas de ITBI** (4 módulos de cálculo). Os serviços cobráveis saíram em `specs/001-servicos-unificados`: o orçamento usa o catálogo do módulo Serviços.
 3. Vincular um cálculo a uma proposta existente.
 4. Orçamento completo: criar, listar, ver, editar, excluir, PDF, e-mail, converter em proposta.
 
@@ -427,7 +437,7 @@ Ações na tela de resultado: **Voltar**, **Vincular à proposta**, **Gerar orç
 - Lista **somente** propostas que ainda não têm `FeeEstimate` (subquery `whereDoesntHave('feeEstimate')`),
   com **busca server-side** (Combobox assíncrono, `limit 20`). A origem carrega todas as propostas e
   filtra em PHP.
-- Permite escolher serviços cobráveis, com valor negociado opcional (`ServicePicker`, 7.3).
+- Permite escolher serviços do catálogo do módulo Serviços (só os disponíveis: ativos e não excluídos), com valor negociado opcional (`ServicePicker`, 7.3).
 - Ao confirmar, em **uma transação** (`AttachFeeEstimateToProposal`):
   1. trava a proposta (`lockForUpdate`) e revalida que ela não tem estimativa — se tiver, erro;
   2. cria `FeeEstimate` (proposal_id, dados do `FeeCalculation`, `valid_until` nulo);
@@ -452,7 +462,7 @@ Ações na tela de resultado: **Voltar**, **Vincular à proposta**, **Gerar orç
 | `marital_status` | obrigatório, `Rule::enum(MaritalStatus::class)` |
 | `bank_id` | obrigatório, `exists` na tabela de bancos do destino |
 | `valid_until` | obrigatório, `date`, `after_or_equal:today` |
-| `services` | `array` opcional; `services.*.id` `exists:billable_services,id`; `services.*.amount` opcional, `integer|min:0` em centavos (vazio = valor de tabela) |
+| `services` | `array` opcional; `services.*.id` `exists` em `services`, só serviço disponível (na edição, também os já gravados no orçamento); `services.*.amount` opcional, `integer|min:0` em centavos (vazio = `sell_value`; na edição de serviço indisponível, o valor já gravado) |
 | `fee_calculation_id` | obrigatório, `exists`, do usuário, não expirado |
 
 Em transação (`CreateQuote`): cria `Quote`, cria `FeeEstimate` (quote_id, `valid_until`, snapshot) e
@@ -531,7 +541,7 @@ Substitui o trecho duplicado em `EmolumentoPropostaService` e `GeraPropostaServi
 |---|---|---|---|---|
 | cada `result.atos[]` | `Emolument` | `ato.descricao` | — | `ato.subtotal` (em centavos, via `RegistryFeeResult`) |
 | cada `result.taxas_extras[]` | `ExtraFee` | — | `taxa.descricao` | `taxa.valor` (em centavos) |
-| cada serviço | `Service` | `service.name` | — | valor efetivo; copia `service_description` e `generates_receipt` |
+| cada serviço | `Service` | `service.name` | — | valor efetivo; copia `service_description` (sem recibo por serviço) |
 | ITBI (tipos 1 e 2) | `Itbi` | "ITBI" | — | ITBI calculado |
 
 - Na origem, taxas extras são gravadas com tipo `Emolumento` e o ITBI entra mesmo quando é zero
@@ -542,7 +552,10 @@ Substitui o trecho duplicado em `EmolumentoPropostaService` e `GeraPropostaServi
   `PagamentosTaxaController@update`). Endpoint: `PATCH proposals/{proposal}/cost-items/{costItem}`
   com `amount` validado, *scoped binding* (a linha tem que ser da proposta) e policy.
 
-### 5.11 Serviços cobráveis (`BillableService`)
+### 5.11 Serviços cobráveis (`BillableService`) — removido
+
+> Removido em `specs/001-servicos-unificados`: o orçamento usa o catálogo do módulo Serviços (`services`,
+> pivô `quote_service`), e o recibo por serviço deixou de existir. O texto abaixo é o requisito original.
 
 CRUD simples: `name` (obrigatório, `max:191`), `description` (obrigatório, texto), `price`
 (obrigatório, `integer|min:0`, centavos), `generates_receipt` (boolean, default `false`). Soft delete.
