@@ -462,7 +462,7 @@ foi verificado no código em 2026-11-11. A implementação refaz a auditoria
     a regra "o código é o estado real", que hoje vale para todo o `docs/`.
 *   **Decisão:** descartada. Sem um documento acima das convenções, não há onde
     escrever a precedência que torna o código divergente uma violação. Escolha
-    registrada em [`specs/concepts_brief.md`](concepts_brief.md#decisões-tomadas-e-próximos-passos).
+    registrada em [`specs/concepts_brief_constituicao.md`](concepts_brief_constituicao.md#decisões-tomadas-e-próximos-passos).
 
 ### B. Restaurar a constituição anterior (`e5fad17`) e emendá-la
 
