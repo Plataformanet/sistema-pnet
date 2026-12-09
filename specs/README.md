@@ -7,3 +7,4 @@ Status: Rascunho → Em revisão → Aprovada → Em implementação → Conclu�
 | Feature | Pasta | Status | Última atualização |
 | --- | --- | --- | --- |
 | Serviços unificados (remoção do `BillableService`) | [001-servicos-unificados](001-servicos-unificados/) | Concluída | 2026-12-09 |
+| CRM: funil de vendas (backend) | [002-crm-funil-vendas](002-crm-funil-vendas/) | Rascunho | 2026-12-09 |
