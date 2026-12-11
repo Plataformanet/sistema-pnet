@@ -20,49 +20,49 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 ### Fase 1: banco e modelo
 
-- [ ] 1. `database/migrations/tenant/2026_12_09_100000_create_crm_pipelines_table.php` (criar)
+- [x] 1. `database/migrations/tenant/2026_12_09_100000_create_crm_pipelines_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_pipelines` como em "Banco do tenant: estrutura", com `is_active`. `down()`: `dropIfExists`.
   * **Por quê:** os funis (decisão 2).
 
-- [ ] 2. `database/migrations/tenant/2026_12_09_100001_create_crm_stages_table.php` (criar)
+- [x] 2. `database/migrations/tenant/2026_12_09_100001_create_crm_stages_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_stages`, com a FK `restrict` para `crm_pipelines`, `is_active`, `probability` e `color` sem padrão, e o índice simples (`crm_pipeline_id`, `order`). `down()`: `dropIfExists`.
   * **Por quê:** as etapas e a regra P11.
 
-- [ ] 3. `database/migrations/tenant/2026_12_09_100002_create_crm_loss_reasons_table.php` (criar)
+- [x] 3. `database/migrations/tenant/2026_12_09_100002_create_crm_loss_reasons_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_loss_reasons`, com `code` único anulável. `down()`: `dropIfExists`.
   * **Por quê:** o catálogo de motivos (decisão 4).
 
-- [ ] 4. `database/migrations/tenant/2026_12_09_100003_create_crm_deals_table.php` (criar)
+- [x] 4. `database/migrations/tenant/2026_12_09_100003_create_crm_deals_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_deals` com as colunas, as FKs `restrict` e os dois índices do Plano técnico. `down()`: `dropIfExists`.
   * **Por quê:** as oportunidades, o status, a trava e o motivo (decisões 2, 3 e 6).
 
-- [ ] 5. `database/migrations/tenant/2026_12_09_100004_create_crm_deal_items_table.php` (criar)
+- [x] 5. `database/migrations/tenant/2026_12_09_100004_create_crm_deal_items_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_deal_items`, com FK `cascade` para `crm_deals`, `nullOnDelete` para `products` e `services`, e `quantity` `decimal(7,2)`. `down()`: `dropIfExists`.
   * **Por quê:** os itens com cópia de nome e preço (P15).
 
-- [ ] 6. `database/migrations/tenant/2026_12_09_100005_create_crm_activities_table.php` (criar)
+- [x] 6. `database/migrations/tenant/2026_12_09_100005_create_crm_activities_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_activities` com soft delete. `down()`: `dropIfExists`.
   * **Por quê:** as atividades (decisão 2).
 
-- [ ] 7. `database/migrations/tenant/2026_12_09_100006_create_crm_deal_histories_table.php` (criar)
+- [x] 7. `database/migrations/tenant/2026_12_09_100006_create_crm_deal_histories_table.php` (criar)
 
   * **Tipo:** migration de tenant (estrutura).
   * **Mudança:** cria `crm_deal_histories`, só com `created_at` (`useCurrent`). `down()`: `dropIfExists`.
   * **Por quê:** o histórico com ator de sistema (P21).
 
-- [ ] 8. `database/migrations/tenant/2026_12_09_100007_seed_crm_defaults.php` (criar)
+- [x] 8. `database/migrations/tenant/2026_12_09_100007_seed_crm_defaults.php` (criar)
 
   * **Tipo:** migration de dados do tenant, só com query builder, idempotente (P-05, §3).
   * **Mudança:**
@@ -71,7 +71,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `down()` apaga o funil `default` e as etapas dele só se nenhuma oportunidade apontar para eles, e apaga os motivos com `code` que nenhuma oportunidade usa.
   * **Por quê:** os dados de referência (P20). Roda em todos os tenants.
 
-- [ ] 9. `app/Enums/CrmDealStatusEnum.php`, `CrmDealPriorityEnum.php`, `CrmDealItemTypeEnum.php`, `CrmActivityTypeEnum.php`, `CrmDealHistoryEventEnum.php`, `CrmHistorySourceEnum.php` e `CrmTransitionRefusalEnum.php` (criar)
+- [x] 9. `app/Enums/CrmDealStatusEnum.php`, `CrmDealPriorityEnum.php`, `CrmDealItemTypeEnum.php`, `CrmActivityTypeEnum.php`, `CrmDealHistoryEventEnum.php`, `CrmHistorySourceEnum.php` e `CrmTransitionRefusalEnum.php` (criar)
 
   * **Tipo:** enums `string`, com sufixo `Enum` (P-12).
   * **Mudança:**
@@ -107,7 +107,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O `CrmDealHistoryEventEnum` tem `created`, `stage_changed`, `pipeline_changed`, `won`, `lost`, `reopened`, `owner_changed`, `locked` e `deleted`.
   * **Por quê:** os estados e as recusas com código fixo (P10).
 
-- [ ] 10. `app/Models/CrmPipeline.php`, `CrmStage.php`, `CrmLossReason.php`, `CrmDeal.php`, `CrmDealItem.php`, `CrmActivity.php` e `CrmDealHistory.php` (criar)
+- [x] 10. `app/Models/CrmPipeline.php`, `CrmStage.php`, `CrmLossReason.php`, `CrmDeal.php`, `CrmDealItem.php`, `CrmActivity.php` e `CrmDealHistory.php` (criar)
 
   * **Tipo:** models Eloquent, com casts em `casts()`. Todos usam `HasFactory`, menos o `CrmDealHistory`, que não tem factory (o histórico só nasce pelo `CrmDealHistoryService` e pelo seeder do item 42).
   * **Mudança:**
@@ -124,24 +124,24 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `CrmDealHistory`: `const UPDATED_AT = null`; `deal()`, `user()`.
   * **Por quê:** as sete tabelas de "Banco do tenant: estrutura" precisam de models para os services, as Actions e as factories.
 
-- [ ] 11. `app/Models/Product.php` e `app/Models/ProductCategory.php` (alterar)
+- [x] 11. `app/Models/Product.php` e `app/Models/ProductCategory.php` (alterar)
 
   * **Mudança:**
     * `Product`: acrescenta `HasFactory`, `scopeAvailable()` e `isAvailable()`, com a mesma regra e o mesmo PHPDoc do `Service` (`app/Models/Service.php:51-68`): disponível é ativo (`status`) e não excluído.
     * `ProductCategory`: acrescenta `HasFactory`.
   * **Por quê:** o item de produto precisa da regra de disponibilidade (P15), e os testes precisam das factories.
 
-- [ ] 12. `app/Models/User.php` (alterar)
+- [x] 12. `app/Models/User.php` (alterar)
 
   * **Mudança:** acrescenta `scopeEligibleCrmOwners(Builder $query): Builder`, que filtra `status` ativo, sem soft delete e com `crm.deals.edit`, pelo cargo ou como permissão direta. A permissão é consultada por `whereHas('roles.permissions', …)` e `orWhereHas('permissions', …)` com o nome, agrupados num `where(function …)` para o `or` não anular os filtros de `status` e de soft delete, sem `User::permission()`, que lança `PermissionDoesNotExist` quando a permissão não existe no tenant. O PHPDoc diz que é a única definição de dono válido do CRM.
   * **Por quê:** o `store`, o `transfer` e a busca de donos usam a mesma regra (decisão 13).
 
-- [ ] 13. `app/Models/Contact.php` (alterar)
+- [x] 13. `app/Models/Contact.php` (alterar)
 
   * **Mudança:** acrescenta `crmDeals(): HasMany`. No `hasRemainingRoles()`, acrescenta `->orWhereHas('crmDeals')`, que já ignora as oportunidades com soft delete.
   * **Por quê:** um contato com oportunidade viva não é apagado pelo `deleteIfOrphaned()` (decisão 10, P17).
 
-- [ ] 14. `database/factories/CrmPipelineFactory.php`, `CrmStageFactory.php`, `CrmLossReasonFactory.php`, `CrmDealFactory.php`, `CrmDealItemFactory.php` e `CrmActivityFactory.php` (criar)
+- [x] 14. `database/factories/CrmPipelineFactory.php`, `CrmStageFactory.php`, `CrmLossReasonFactory.php`, `CrmDealFactory.php`, `CrmDealItemFactory.php` e `CrmActivityFactory.php` (criar)
 
   * **Tipo:** factories.
   * **Mudança:**
@@ -151,7 +151,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O `CrmDealItemFactory` tem os estados `custom()`, `product()` e `service()`.
   * **Por quê:** os testes precisam criar cada entidade com dados válidos.
 
-- [ ] 15. `database/factories/ProductFactory.php` e `database/factories/ProductCategoryFactory.php` (criar)
+- [x] 15. `database/factories/ProductFactory.php` e `database/factories/ProductCategoryFactory.php` (criar)
 
   * **Tipo:** factories, no modelo do `ServiceFactory` e do `ServiceCategoryFactory`.
   * **Mudança:**
@@ -159,12 +159,12 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O `ProductCategoryFactory` preenche `name` e `status` true.
   * **Por quê:** o estado `CrmDealItemFactory::product()`, o caso de `product_id` nulo após `forceDelete` (item 17) e o caso "produto indisponível recusado ao adicionar" (item 32) dependem deles.
 
-- [ ] 16. `tests/Feature/MoneyColumnsTest.php` (alterar)
+- [x] 16. `tests/Feature/MoneyColumnsTest.php` (alterar)
 
   * **Mudança:** acrescenta ao dataset `['crm_deals', 'total_value']`, `['crm_deal_items', 'unit_price']`, `['crm_deal_items', 'discount']` e `['crm_deal_items', 'total_price']`.
   * **Por quê:** P-04.
 
-- [ ] 17. `tests/Feature/CrmSchemaTest.php` (criar)
+- [x] 17. `tests/Feature/CrmSchemaTest.php` (criar)
 
   * **Casos:**
     * as 7 tabelas existem, e `crm_pipelines` e `crm_stages` têm `is_active`;
