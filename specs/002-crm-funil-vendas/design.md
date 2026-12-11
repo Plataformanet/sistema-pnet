@@ -1,7 +1,7 @@
 # CRM: funil de vendas (backend)
 
 * **Autor:** Eduardo Sousa
-* **Status:** Em revisão
+* **Status:** Aprovada
 * **Data:** 2026-12-09 (revisões r1 e r2 aplicadas em 2026-12-10, r3 e r4 em 2026-12-11)
 * **Origem:** [`concepts_brief.md`](concepts_brief.md), desta pasta: as decisões 1 a 15, as revisões R1 a R4 (que valem sobre a primeira rodada onde houver conflito) e os padrões P2 a P23. Também cumpre os requisitos da seção 6.2 de [`specs/concepts_brief_integracao_crm.md`](../concepts_brief_integracao_crm.md). Os ajustes ao brief feitos no rascunho e na revisão estão em "Ajustes ao brief", no Plano técnico.
 * **Normas:** [constituição](../constitution.md) (princípios P-xx e D-xx) e [convenções de desenvolvimento](../../docs/convencoes_de_desenvolvimento.md) (seções §xx). Violações já existentes, que não devem ser copiadas: [violações conhecidas](../violacoes-conhecidas.md) (Vn).
@@ -1013,7 +1013,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 * **Mudança:**
   * Os valores são os do Plano técnico.
   * `CrmDealPriorityEnum::label()` devolve Baixa, Média e Alta. `CrmActivityTypeEnum::label()` devolve Ligação, Reunião, E-mail, Tarefa e Anotação.
-  * `CrmTransitionRefusalEnum::message()` devolve a mensagem em pt-BR de cada recusa:
+  * `CrmTransitionRefusalEnum::message(array $replace = []): string` devolve a mensagem em pt-BR de cada recusa:
 
     | Código | Mensagem |
     | --- | --- |
@@ -1170,7 +1170,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 * **Tipo:** exceções de domínio.
 * **Mudança:**
-  * `CrmDealTransitionException` recebe um `CrmTransitionRefusalEnum` e substituições opcionais, guarda o código em `public readonly CrmTransitionRefusalEnum $refusal` e usa `message()` como mensagem.
+  * `CrmDealTransitionException` recebe um `CrmTransitionRefusalEnum` e substituições opcionais (`array $replace`, por exemplo `['motivo' => $deal->locked_reason]`), guarda o código em `public readonly CrmTransitionRefusalEnum $refusal` e usa `message()` como mensagem.
   * `CrmCatalogRefusalException` recebe a mensagem em pt-BR. O nome é geral porque a exceção cobre todas as recusas de catálogo, e não só o "em uso"; o tratamento no controller é o mesmo (flash `warning`). As recusas de catálogo:
 
     | Método | Recusa | Exceção | Mensagem |
@@ -1245,16 +1245,17 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * `transfer(int $id, int $newOwnerId, User $actor, Tenant $tenant): CrmDeal`: vale em qualquer status, com ou sem trava. O novo dono precisa estar em `User::eligibleCrmOwners()`; senão, `ValidationException` em `user_id`. Transferir para o dono atual não faz nada. Grava `owner_changed`.
   * `storeItem(int $dealId, array $data, User $actor, Tenant $tenant): CrmDealItem`, `updateItem(int $dealId, int $itemId, array $data, User $actor, Tenant $tenant): CrmDealItem` e `deleteItem(int $dealId, int $itemId, User $actor, Tenant $tenant): void`:
     * só `open` e sem trava;
-    * o `updateItem` e o `deleteItem` carregam o item por `$deal->items()->whereKey($itemId)->firstOrFail()`, com o `$deal` já relido com `lockForUpdate`. Um item de outra oportunidade dá `ModelNotFoundException` (404);
-    * conferem o tipo contra os módulos ativos com `$tenant->hasModule(['products', 'services'])` (`app/Models/Tenant.php:84`, que o `HandleInertiaRequests` já usa). O método devolve um mapa `['products' => bool, 'services' => bool]`, e o service lê a chave do tipo do item;
-    * carregam o produto ou o serviço com `withTrashed()->find()` e conferem com `isAvailable()` (`Service::isAvailable()` e o novo `Product::isAvailable()`); um registro nulo ou indisponível gera `ValidationException` no campo;
-    * sem `unit_price`, um item de catálogo usa o `sell_value` atual e copia o nome; um `sell_value` acima de 100.000.000 centavos é recusado com `ValidationException` em `unit_price` (item 9); um item livre exige `name` e `unit_price`;
+    * depois das checagens de status e de trava, o `updateItem` e o `deleteItem` carregam o item por `$deal->items()->whereKey($itemId)->firstOrFail()`, com o `$deal` já relido com `lockForUpdate`. Um item de outra oportunidade dá `ModelNotFoundException` (404);
+    * no `store` (itens embutidos) e no `storeItem`, conferem o tipo contra os módulos ativos com `$tenant->hasModule(['products', 'services'])` (`app/Models/Tenant.php:84`, que o `HandleInertiaRequests` já usa). O método devolve um mapa `['products' => bool, 'services' => bool]`, e o service lê a chave do tipo do item;
+    * no `store` e no `storeItem`, carregam o produto ou o serviço com `withTrashed()->find()` e conferem com `isAvailable()` (`Service::isAvailable()` e o novo `Product::isAvailable()`); um registro nulo ou indisponível gera `ValidationException` no campo;
+    * no `store` e no `storeItem`, sem `unit_price`, um item de catálogo usa o `sell_value` atual e copia o nome; um `sell_value` acima de 100.000.000 centavos é recusado com `ValidationException` em `unit_price` (item 9); um item livre exige `name` e `unit_price`;
+    * o `updateItem` e o `deleteItem` não conferem o módulo nem recarregam o produto ou o serviço: o item mantém a cópia de nome e de preço (ver "Valor da oportunidade"), mesmo com o produto indisponível, com `product_id` nulo ou com o módulo do tipo desligado;
     * o `updateItem` é parcial: muda só `quantity`, `unit_price`, `discount` e, no item livre, `name`. O tipo e o produto ou serviço não mudam, e o `name` enviado para um item de catálogo é ignorado;
     * normalizam `quantity` como no item 24, antes da conta e da gravação, e conferem o desconto contra `MoneyHelper::lineGross`, com os valores finais da linha (os enviados mais os gravados);
     * cada recusa de entrada é `ValidationException` no campo (item 9);
     * chamam `recalculateTotal`.
   * `recalculateTotal(CrmDeal $deal): void`: a regra de "Valor da oportunidade", com `MoneyHelper::lineGross`; o PHPDoc declara que exige contexto de tenant inicializado e transação aberta.
-  * `lock(CrmDeal $deal, string $reason, ?Model $trigger): void`: o PHPDoc declara que exige contexto de tenant inicializado e transação aberta (P-01), que o `$deal` chega relido com `lockForUpdate` e que o método não confere o status (quem chama decide; o único chamador previsto é a `proposta-no-funil`, numa `won`). Recusa `locked` numa oportunidade já travada. Um `$reason` com mais de 255 caracteres lança `InvalidArgumentException` (erro de programação de quem chama, declarado no PHPDoc). Grava `locked`. Não há `unlock`.
+  * `lock(CrmDeal $deal, string $reason, ?Model $trigger): void`: o PHPDoc declara que exige contexto de tenant inicializado e transação aberta (P-01), que o `$deal` chega relido com `lockForUpdate` e que o método não confere o status (quem chama decide; o único chamador previsto é a `proposta-no-funil`, numa `won`). Primeiro, um `$reason` com mais de 255 caracteres lança `InvalidArgumentException` (erro de programação de quem chama, declarado no PHPDoc); depois, uma oportunidade já travada é recusada com `locked`. Grava `locked`. Não há `unlock`.
   * Toda escrita relê a oportunidade com `lockForUpdate()` e confere o status e a trava na ordem de "Onde cada regra fica" (P18).
 * **Por quê:** as regras da matriz e de "Valor da oportunidade" ficam num só service, que a rota e a `proposta-no-funil` chamam.
 
@@ -1280,6 +1281,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * `LoseCrmDealAction::handle` mantém as três guardas do motivo para quem a chama fora da rota;
   * `LoseCrmDealAction::handleBySystem` busca o motivo pelo `code`; um código inexistente no tenant ou que não é `is_system` lança `InvalidArgumentException`;
   * `ReopenCrmDealAction` guarda `from_value` no formato de "Histórico" e, com a etapa inativa, leva à primeira etapa ativa do funil (`stage_changed` depois de `reopened`);
+  * as datas de `won`, `lost` e `reopened` no histórico são gravadas com `->utc()->toIso8601ZuluString()` (ex.: `2026-12-09T14:30:00Z`);
   * as três gravam o histórico pelo `CrmDealHistoryService`.
 * **Por quê:** decisão 7, R4 e o contrato com a integração.
 
@@ -1303,14 +1305,14 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * mover para etapa de outro funil ou inativa recusado com erro em `crm_stage_id`;
   * trocar de funil leva à primeira etapa ativa, trocar para funil inativo é recusado, e trocar para o mesmo funil não faz nada;
   * mover para a mesma etapa e transferir para o dono atual não fazem nada e não gravam histórico; mover para a mesma etapa numa oportunidade ganha recusa `not_open`;
-  * editar, mover, incluir, alterar ou excluir item numa oportunidade ganha (`not_open`) ou travada (`locked`) é recusado pelo service;
+  * editar a oportunidade, movê-la de etapa, ou incluir, alterar ou excluir um item numa oportunidade ganha (`not_open`) ou travada (`locked`) é recusado pelo service;
   * `updateItem` e `deleteItem` recalculam o `total_value`;
   * `updateItem` e `deleteItem` com o `itemId` de outra oportunidade lançam `ModelNotFoundException`, e o item continua intacto;
-  * produto indisponível recusado ao adicionar, e o item já existente mantido;
+  * produto indisponível recusado no `storeItem`; o `updateItem` e o `deleteItem` funcionam num item cujo produto ficou indisponível ou tem `product_id` nulo, e num item de serviço com o módulo `services` desligado;
   * item de serviço recusado sem o módulo `services`;
   * criar com `user_id` de outro dono: aceito com `crm.deal_owners.edit`, ignorado sem ela, recusado para dono inativo;
   * a transferência para um usuário sem `crm.deals.edit` ou inativo é recusada, e para um Vendedor ativo é aceita, inclusive numa travada;
-  * `lock` grava o histórico com o gatilho, e `lock` numa travada é recusado com `locked`;
+  * `lock` grava o histórico com o gatilho, e `lock` numa travada é recusado com `locked`. O gatilho é uma proposta criada por `createProposal($this->tenant)`, e o teste confere `trigger_type = (new Proposal)->getMorphClass()` e `trigger_id = $proposal->id`;
   * excluir travada recusado com `locked`, e excluir aberta grava `deleted`;
   * excluir a única oportunidade de um contato sem papel mantém o contato;
   * um serviço com `sell_value` acima de 100.000.000 centavos, sem `unit_price`, é recusado em `unit_price`.
@@ -1321,7 +1323,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * J2, J3 e J4;
   * a segunda chamada de Ganho lança `already_closed` e grava só um `won` no histórico;
   * perder sem motivo (`reason_required`), com motivo de sistema (`system_reason`) ou com motivo desativado (`inactive_reason`) é recusado pela Action;
-  * `handleBySystem` numa ganha travada perde e mantém a trava, com `source = system`; o `won_at` fica nulo, e a oportunidade sai do `won_this_month`;
+  * `handleBySystem` numa ganha travada perde e mantém a trava, com `source = system`; o `won_at` fica nulo, e a oportunidade sai do `won_this_month`. Nos casos de `handleBySystem`, o gatilho é uma proposta criada por `createProposal($this->tenant)`, e o histórico traz `trigger_type = (new Proposal)->getMorphClass()` e `trigger_id = $proposal->id`;
   * `handleBySystem` com código inexistente ou que não é de sistema lança `InvalidArgumentException`;
   * `handleBySystem` chamado de novo com `proposal_deleted` não muda nada e não lança exceção;
   * `handleBySystem` numa `open` recusa `not_won`;
@@ -1333,7 +1335,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 #### 34. `tests/Feature/CrmPipelineServiceTest.php` (criar)
 
 * **Casos:**
-  * todos os casos da P11, na ordem do item 26: funil padrão e funil com oportunidade; etapa com oportunidade e última etapa ativa (inclusive a única ativa num funil com etapas inativas);
+  * as recusas de exclusão do item 26, na ordem dele: funil padrão e funil com oportunidade; etapa com oportunidade e última etapa ativa (inclusive a única ativa num funil com etapas inativas);
   * uma oportunidade excluída (soft delete) também impede excluir o funil e a etapa: a recusa é `CrmCatalogRefusalException`, e não `QueryException`;
   * `togglePipelineActive` recusa o padrão e o funil com oportunidade aberta; `toggleStageActive` recusa a última etapa ativa e a etapa com oportunidade aberta;
   * `setDefault` deixa um só padrão e recusa um funil inativo;
@@ -1354,7 +1356,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * J5 na policy: dono, outro vendedor, Gestor;
   * `crm.all_deals.view` sem `crm.all_deals.edit`: `view` permitido, `update` negado; `crm.all_deals.edit` sem `view`: `view` permitido;
   * a policy não olha a trava: `update` numa travada é permitido ao dono (o service recusa);
-  * J9 pela `Gate`: `Gate::forUser($user)->allows('updateActivity', [$deal, $activity])` é verdadeiro para o autor e para quem tem `crm.all_deals.edit`, e falso para um terceiro. O teste passa pela `Gate`, e não só pelo método, para provar que a policy é encontrada.
+  * J9 pela `Gate`: `Gate::forUser($user)->allows('updateActivity', [$deal, $activity])` é verdadeiro para o autor e para quem tem `crm.all_deals.edit`, e falso para um terceiro que vê a oportunidade por `crm.all_deals.view`, sem `crm.all_deals.edit` e que não é o autor. O teste passa pela `Gate`, e não só pelo método, para provar que a policy é encontrada.
 
 **Ponto de checagem:** `vendor/bin/sail artisan test --compact tests/Feature/CrmDealServiceTest.php tests/Feature/CrmDealStatusActionsTest.php tests/Feature/CrmPipelineServiceTest.php tests/Feature/CrmLossReasonServiceTest.php tests/Feature/CrmActivityServiceTest.php tests/Feature/CrmDealPolicyTest.php`.
 
@@ -1370,18 +1372,18 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
   Os formatos são os de "Contrato com a 003" e de "Métricas":
   * todos aplicam `visibleTo`, e o `detail` de uma oportunidade fora da visibilidade dá `ModelNotFoundException` (`firstOrFail`);
-  * o `board` e o `metrics` carregam o funil com `CrmPipeline::active()->findOrFail($pipelineId)`; a `list` usa `CrmPipeline::findOrFail` no filtro e o funil padrão em `stages` e `metrics` quando o filtrado está inativo;
+  * com `pipeline_id` informado, o `board()` e o `metrics()` carregam o funil com `CrmPipeline::active()->findOrFail($pipelineId)`; sem ele, o `board()` usa o funil padrão. A `list()` usa `CrmPipeline::findOrFail` no filtro, e as chaves `stages` e `metrics` da resposta vêm do funil padrão quando o filtrado está inativo;
   * `pipelines` e `stages` trazem só os funis e as etapas ativos;
   * a `list` sem `pipeline_id` usa o funil padrão para `stages` e `metrics`, traz em `deals` as oportunidades de todos os funis, filtra `status = open` quando o filtro não vem e pagina com `paginate(25)->withQueryString()`;
-  * as contagens usam `withCount(['items', 'activities'])`, e o dono (com `withTrashed()`) e o contato vêm com `with` de colunas;
+  * as contagens usam `withCount(['items', 'activities'])`; o dono, o autor das atividades e o ator do histórico (todos com `withTrashed()`) e o contato vêm com `with` de colunas; no histórico, `user_name` é nulo só quando `source = system`;
   * o `detail` não chama a policy.
 * **Por quê:** o contrato da 003 (R1).
 
 #### 39. `app/Services/CrmLookupService.php` (criar)
 
 * **Mudança:** métodos com `Tenant $tenant` no fim, dentro de `$tenant->run`, com os limites e as ordens da tabela de "Buscas (P13)":
-  * `contacts(string $q, Tenant $tenant): array`: tira a máscara de `q`; se sobram só dígitos, 11 ou 14 deles, procura por `cpf_cnpj = q` (igualdade, nunca `LIKE`). Senão, procura só em `name_corporatereason` e `fantasy_name`. Devolve `id`, `name` (de `name_corporatereason`), `fantasy_name` e `type`, sem o documento (nem mascarado), telefone ou e-mail; até 20, por `name_corporatereason`;
-  * `catalogItems(CrmDealItemTypeEnum $type, string $q, Tenant $tenant): array`: procura por `name LIKE %q%`, só entre os disponíveis (`Product::available()`/`Service::available()`), até 20, por `name`; com o módulo do tipo inativo, devolve lista vazia. A rota aceita `crm.deals.create` ou `crm.deals.edit`, porque a busca serve à criação e à edição;
+  * `contacts(string $q, Tenant $tenant): array`: remove de `q` os `.`, `-`, `/` e espaços; se o resto tem só dígitos (`ctype_digit`), 11 ou 14 deles, procura por `cpf_cnpj = q` (igualdade, nunca `LIKE`). Senão, procura só em `name_corporatereason` e `fantasy_name`. Devolve `id`, `name` (de `name_corporatereason`), `fantasy_name` e `type`, sem o documento (nem mascarado), telefone ou e-mail; até 20, por `name_corporatereason`;
+  * `catalogItems(CrmDealItemTypeEnum $type, string $q, Tenant $tenant): array`: procura por `name LIKE %q%`, só entre os disponíveis (`Product::available()`/`Service::available()`), até 20, por `name`; com o módulo do tipo inativo, devolve lista vazia;
   * `owners(Tenant $tenant): array`: `id` e `name` de `User::eligibleCrmOwners()` (item 12), todos, por `name`.
 * **Por quê:** os dados de apoio do Vendedor (P13), sem devolver o documento (P-08).
 
@@ -1397,7 +1399,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 * **Mudança:** acrescenta `storeQuick(array $data, Tenant $tenant): array{contact: Contact, created: bool}`, com a regra de "Cadastro rápido de contato":
   * roda dentro de `$tenant->run` → `DB::transaction`;
   * procura o contato ativo pelo `getContactByCpfCnpj` (`app/Services/ContactService.php:84-91`). Se acha, devolve-o sem alterar, com `created = false`;
-  * se só existe um contato excluído com o documento (`$this->findTrashedByDocument()`, `ContactService.php:113-118`, privado na mesma classe), lança `ValidationException` em `cpf_cnpj` com a mensagem de "Cadastro rápido de contato". Não chama o `restoreByDocument`;
+  * se não há contato ativo, mas há um excluído com o documento (`$this->findTrashedByDocument()`, `ContactService.php:113-118`, privado na mesma classe), lança `ValidationException` em `cpf_cnpj` com a mensagem de "Cadastro rápido de contato". Não chama o `restoreByDocument`;
   * senão, cria o contato sem endereço e sem papel, com `created = true`. Grava o nome em `name_corporatereason` e o documento só com dígitos (o mutator do `Contact`, regra RN-CAD-01, garante isso);
   * grava `cell_phone = cell_phone ?? phone`. O `ApplicantService.php:56-63` grava sempre o telefone no celular; o `storeQuick` só o faz quando o celular não vem;
   * o PHPDoc diz que o método é o ponto de reuso da `proposta-no-funil` e que é a terceira variação de "buscar ou criar por documento", depois do `ApplicantService` e do `SellerService`;
@@ -1439,11 +1441,12 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   * as chaves de `histories` no `detail` são as de "Contrato com a 003";
   * o quadro traz só as abertas do funil, em ordem de `created_at` decrescente, e só funis e etapas ativos;
   * sem `pipeline_id`, o `board` usa o padrão;
-  * o `board` e o `metrics` com um funil desativado ou inexistente lançam `ModelNotFoundException`; a `list` filtrada por um funil desativado traz as fechadas dele, com `stages` e `metrics` do padrão;
-  * a lista sem filtro nenhum traz `stages` e `metrics` do funil padrão, as abertas de todos os funis, e pagina 25 com a query string mantida;
+  * o `board` e o `metrics` com um funil desativado ou inexistente lançam `ModelNotFoundException`; a `list` com o `pipeline_id` de um funil desativado e `status = won` (e depois `status = lost`) traz as fechadas dele, com `stages` e `metrics` do padrão; sem `status`, vale o padrão `open`, e `deals` vem vazio;
+  * a lista sem filtro nenhum traz `stages` e `metrics` do funil padrão, as abertas de todos os funis, e pagina 25 com a query string mantida (o teste troca o request do container por `Request::create('/?status=open&q=x')` antes da chamada e confere que `$deals->url(2)` traz os parâmetros);
   * a lista filtra por status, funil, dono, motivo e busca;
   * uma oportunidade fechada numa etapa desativada traz o `stage_name` dela na `list` e no `detail`;
   * o dono excluído aparece com `user_name` e `user_is_active = false`;
+  * uma atividade e um evento de histórico de um usuário excluído trazem o `user_name` dele no `detail`;
   * métricas (as datas fixadas com `travelTo`):
     * J5 (só as do dono);
     * uma oportunidade ganha às 23h30 do último dia do mês em São Paulo (02h30 UTC do dia seguinte) conta no mês de São Paulo, e não no mês UTC;
@@ -1458,7 +1461,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 * **Casos:** sem `sharedTenant()`, porque o `TenantRegistry::beginShared()` abre uma transação na conexão do tenant, e criar outro tenant dentro dela quebra o isolamento do teste:
   * cria T1 e T2 com `createTenant()` (`tests/Pest.php:81`), que rodam as migrations de tenant, inclusive as do CRM;
-  * em cada tenant, cria um usuário sem cargo e grava uma oportunidade dele, com títulos diferentes; as leituras e a Action rodam com esse usuário (os tenants do `createTenant()` têm os cargos criados pelas migrations, mas nenhuma permissão, porque não têm linhas em `tenant_modules` e o `SeedTenantDatabaseJob` não roda sem payload, `SeedTenantDatabaseJob.php:45-49`);
+  * em cada tenant, cria um usuário sem cargo e grava uma oportunidade dele, com títulos diferentes; T2 ganha uma segunda oportunidade, e o último caso usa o ID dela; as leituras e a Action rodam com esse usuário (os tenants do `createTenant()` têm os cargos criados pelas migrations, mas nenhuma permissão, porque não têm linhas em `tenant_modules` e o `SeedTenantDatabaseJob` não roda sem payload, `SeedTenantDatabaseJob.php:45-49`);
   * esse usuário, sem nenhuma permissão `crm.*`, vê só as próprias, sem exceção;
   * `board`, `list`, `detail` e `metrics` em T1 trazem só o título e os valores de T1;
   * a busca de contatos em T1 não acha o contato de T2;
@@ -1516,7 +1519,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
   | `CrmContactLookupRequest` | `q` obrigatório, de 3 a 100 caracteres |
   | `CrmCatalogItemLookupRequest` | `type` obrigatório, só `product` ou `service`; `q` obrigatório, de 3 a 100 caracteres |
 
-  O funil das etapas vem do `{id}` da rota, não do corpo. As rotas `toggle-active`, `default`, `win`, `reopen` e `destroy` não recebem corpo e não têm request.
+  O funil das etapas vem do `{id}` da rota, não do corpo. As rotas sem corpo não têm request (lista no item 47).
 
 * **Por quê:** a validação na entrada (§6). As regras de item ficam num só método para o `store` com itens e o `storeItem` não divergirem.
 
@@ -1565,7 +1568,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 * **Mudança:**
   * **Assinaturas.** Cada método recebe o Form Request da operação (item 46), ou `Illuminate\Http\Request` nas rotas sem request (`win`, `reopen`, `destroy`, `setDefault`, `toggleActive` e `owners`), seguido dos IDs da rota como `int` (`int $id`, `int $itemId`). Devolve `RedirectResponse`, ou `JsonResponse` no cadastro rápido e nas buscas.
-  * **Autorização.** Quando o recurso é uma oportunidade, o método obtém o registro por `CrmDealService::findById` e chama `Gate::authorize` com a ability da coluna "Ability" da tabela de rotas. Nas rotas de atividade existente, obtém a atividade por `CrmActivityService::findById` e chama `Gate::authorize('<ability>', [$activity->deal, $activity])`, como o `TenantProposalDocumentController`. A autorização fica **antes** do `try`, para a `AuthorizationException` não cair no `catch` genérico.
+  * **Autorização.** Nas rotas em que `{id}` é uma oportunidade (inclusive as de item e `activities.store`), o método obtém o registro por `CrmDealService::findById` e chama `Gate::authorize` com a ability da coluna "Ability" da tabela de rotas. Nas rotas de atividade existente, obtém a atividade por `CrmActivityService::findById` e chama `Gate::authorize('<ability>', [$activity->deal, $activity])`, como o `TenantProposalDocumentController`. A autorização fica **antes** do `try`, para a `AuthorizationException` não cair no `catch` genérico.
   * Depois chama o service ou a Action, com `tenant()` e `$request->user()`, dentro do `try`.
   * **Sucesso:** devolve `redirect()->back()->with('success', '<mensagem da tabela>')`.
   * **Ordem dos `catch`:**
@@ -1573,7 +1576,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     2. `CrmDealTransitionException` e `CrmCatalogRefusalException`: `back()->with('warning', $e->getMessage())`, como pede a §7 para recusa de regra de negócio;
     3. `Throwable`: `Log::error('Erro ao <ação> no CRM', [...])` e `back()->with('error', '<mensagem em pt-BR>')`. O contexto traz `'tenant' => tenant()->getTenantKey()`, `'id' => $id` só quando a rota tem um ID, `'exception' => $th::class` e, numa `QueryException`, `'sqlstate' => $th->getCode()` (P-08; sem V8 e V9).
   * O `TenantStoreCrmQuickContactController` chama o `ContactService::storeQuick` e devolve `response()->json(['contact' => [...]], $created ? 201 : 200)`, com as chaves `id`, `name` e `type`. A `ValidationException` (inclusive a do contato excluído) vira o 422 padrão do Laravel. Uma falha inesperada devolve status 500 com `{message: '<mensagem em pt-BR>'}`, depois do mesmo `Log::error`.
-  * O `TenantCrmLookupController` devolve JSON, como o `TenantApplicantLookupController`.
+  * O `TenantCrmLookupController` devolve `response()->json(['contacts' => [...]])`, `response()->json(['items' => [...]])` e `response()->json(['owners' => [...]])`, com as chaves de "Buscas (P13)". A `ValidationException` é relançada (422 padrão do Laravel). Uma falha inesperada faz o mesmo `Log::error` da ordem dos `catch` (sem `getMessage()`; a V8 do `TenantApplicantLookupController:29` não é copiada) e devolve status 500 com `{message: '<mensagem em pt-BR>'}`.
 * **Por quê:** as rotas de escrita e de busca (P-07), com as recusas tratadas no formato da §7.
 
 #### 48. `routes/tenant.php` (alterar)
@@ -1590,7 +1593,8 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 #### 49. `tests/Feature/CrmRoutesTest.php` (criar)
 
 * **Casos:** no modelo do `DocumentsRoutesTest`:
-  * toda rota `tenant.crm.*` tem `Authenticate` e uma só `permission:crm.*`;
+  * toda rota `tenant.crm.*` tem `Authenticate` e um só middleware `permission:`, cujo valor lista só permissões `crm.*`; as buscas de itens e de contatos levam duas, separadas por `|` (item 48);
+  * toda rota `tenant.crm.*` com `{id}` ou `{itemId}` restringe o parâmetro a dígitos (`$route->wheres['id'] === '[0-9]+'`, e o mesmo para `itemId`);
   * as escritas (POST, PUT, PATCH, DELETE) não usam `.view`;
   * a tabela de rotas e permissões do Plano técnico bate, nome a nome, com o que está registrado, inclusive a coluna "Middleware extra" (o teste guarda a lista);
   * as três buscas têm `throttle:crm-lookup`, e o `tenant.crm.contacts.store` tem `throttle:crm-quick-contact`;
@@ -1601,16 +1605,16 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 * **Mecânica:** o controller é chamado direto, como no `AuthTenantLoginRedirectTest.php:19-30` (o projeto não usa testes HTTP pelo domínio):
   * um helper local, `crmControllerRequest(string $class, array $data, User $user, ?int $routeId = null)`, monta o request com `setContainer`, `setRedirector`, `setUserResolver(fn () => $user)` e `setLaravelSession(app('session.store'))` e, quando há ID, com o `setRouteResolver`, e chama `validateResolved()`. Antes de chamar o controller, o helper autentica o usuário com `test()->actingAs($user)`: o `Gate` lê o usuário do guard, e não o do request. O `setUserResolver` continua, porque alimenta o `$request->user()` que o controller passa ao service. O `formRequest()` de `tests/Pest.php` não serve, porque não configura o redirector nem o usuário;
-  * nas rotas sem request (`win`, `reopen`, `destroy`), o helper usa `Request::create(...)`, com os mesmos resolvers;
+  * nas rotas sem request (lista no item 47), o helper usa `Request::create(...)`, com os mesmos resolvers;
   * o flash é conferido com `session('success')` e `session('warning')`;
   * a recusa da policy é conferida com `expect(fn () => …)->toThrow(AuthorizationException::class)`.
 * **Casos de controller:**
   * um Vendedor cria uma oportunidade e recebe o redirect com o flash `success`;
   * a oportunidade de outro dono lança `AuthorizationException`;
   * editar uma oportunidade travada pelo próprio dono passa pela policy, e o service recusa: flash `warning` com a mensagem `locked`;
-  * J9: o autor de uma atividade, que não é o dono da oportunidade mas a vê por `crm.all_deals.view`, edita a atividade; um terceiro sem `crm.all_deals.edit` recebe `AuthorizationException`;
+  * J9: o autor de uma atividade, que não é o dono da oportunidade mas a vê por `crm.all_deals.view`, edita a atividade; um terceiro que vê a oportunidade por `crm.all_deals.view`, sem `crm.all_deals.edit` e que não é o autor, recebe `AuthorizationException`;
   * `contacts.store` responde 201 com `{contact: {id, name, type}}` ao criar, e 200 com as mesmas chaves para um documento já cadastrado;
-  * a busca de contatos responde JSON sem documento, telefone nem e-mail.
+  * a busca de contatos responde `{contacts: [...]}`, sem documento, telefone nem e-mail.
 * **Casos de Form Request**, com o `crmRequestErrors()`:
   * o `LoseCrmDealRequest` sem `crm_loss_reason_id` dá erro de validação nesse campo, com "Informe o motivo da perda."; com um motivo de sistema ou desativado, "Este motivo não pode ser usado.";
   * o `StoreCrmDealItemRequest` recusa item de produto sem `product_id`, ou item livre com `product_id`;
@@ -1647,7 +1651,7 @@ vendor/bin/sail php -r 'foreach (json_decode(shell_exec("php artisan route:list 
 
 * **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
 * **Migrations:** `vendor/bin/sail artisan migrate --path=database/migrations/central` e `vendor/bin/sail artisan tenants:migrate` rodados duas vezes, sem erro e sem duplicar dados. Depois, `vendor/bin/sail artisan tenants:rollback --step=9` (as nove migrations de tenant desta feature) e `vendor/bin/sail artisan migrate:rollback --path=database/migrations/central --step=1`, e as duas aplicadas de novo. Depois da reaplicação, o Gestor, o Vendedor e o Analista ficam só com `crm.deals.view` e `crm.pipelines.view`, e o Administrador fica com as 15 `crm.*` (ver "Riscos").
-* **Testes da feature:** os arquivos dos pontos de checagem (inclusive o `CrmTenantIsolationTest`), mais `CrmPermissionsTest`, `TenantPermissionServiceTest`, `MoneyColumnsTest`, e `ClientServiceTest`, `EmployeeServiceTest` e `SupplierServiceTest` (por causa de `hasRemainingRoles`).
+* **Testes da feature:** todos os arquivos dos pontos de checagem das Fases 1 a 5 (a Fase 1 inclui `ClientServiceTest`, `EmployeeServiceTest` e `SupplierServiceTest`, por causa do `hasRemainingRoles`).
 * **Suíte completa:** antes de integrar na `dev` e na `main` (P-09). Roda em segundo plano, porque neste ambiente local (WSL2 em disco rígido) leva horas; a §11 registra cerca de 9 min num ambiente comum.
 * **Rotas:** `vendor/bin/sail artisan route:list --name=tenant.crm` mostra as 35 rotas (33 novas e 2 antigas), e o comando da §8 (no ponto de checagem da Fase 5) não lista nenhuma `tenant.crm.*`.
 * **Seeder:** `vendor/bin/sail artisan tenants:run db:seed --option="class=CrmDealSeeder"` num tenant local, rodado duas vezes sem duplicar dados, e o `board` devolve as oportunidades abertas criadas pelo seeder, conferidas por `tinker`.
