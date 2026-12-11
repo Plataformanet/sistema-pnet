@@ -174,4 +174,4 @@ Status: resolved (auto accept: 23 PROPOSE FIX aplicados em 2026-12-11)
 *   ***AI Suggestion:*** PROPOSE FIX
 *   ***Proposed Edit:*** caso novo no item 49: "toda rota `tenant.crm.*` com `{id}` ou `{itemId}` restringe o parâmetro a dígitos (`$route->wheres['id'] === '[0-9]+'`)".
 
-**Fora da faixa (só registro, sem edição):** a especificação, na linha 355, lista os métodos do `CrmDeal` sem o `isVisibleTo()`, que os itens 10 e 31 usam.
+**Fora da faixa (aplicado depois da resolução):** a especificação, na linha 355, listava os métodos do `CrmDeal` sem o `isVisibleTo()`, que os itens 10 e 31 usam. A pedido do autor, a linha passou a listar `isVisibleTo(User)` (commit `87940cc`), depois do commit que marcou a feature como Aprovada (`af83ac2`). O autor decidiu, em 2026-12-11, tratar essa correção como parte da resolução da r5, e não como mudança pós-aprovação (convenções §15.5). Motivo: o ajuste veio de uma observação deste relatório, só alinha a especificação ao plano já revisado e não muda nenhuma regra. O status continua Aprovada, sem `egm-review-loop`.
