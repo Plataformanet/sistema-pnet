@@ -426,7 +426,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 ### Fase 4: leitura, buscas e contato rápido
 
-- [ ] 38. `app/Services/CrmDealQueryService.php` (criar)
+- [x] 38. `app/Services/CrmDealQueryService.php` (criar)
 
   * **Mudança:** métodos com `Tenant $tenant` no fim, dentro de `$tenant->run`, sem transação (só leitura):
     * `board(User $user, ?int $pipelineId, Tenant $tenant): array`;
@@ -443,7 +443,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * o `detail` não chama a policy.
   * **Por quê:** o contrato da 003 (R1).
 
-- [ ] 39. `app/Services/CrmLookupService.php` (criar)
+- [x] 39. `app/Services/CrmLookupService.php` (criar)
 
   * **Mudança:** métodos com `Tenant $tenant` no fim, dentro de `$tenant->run`, com os limites e as ordens da tabela de "Buscas (P13)":
     * `contacts(string $q, Tenant $tenant): array`: remove de `q` os `.`, `-`, `/` e espaços; se o resto tem só dígitos (`ctype_digit`), 11 ou 14 deles, procura por `cpf_cnpj = q` (igualdade, nunca `LIKE`). Senão, procura só em `name_corporatereason` e `fantasy_name`. Devolve `id`, `name` (de `name_corporatereason`), `fantasy_name` e `type`, sem o documento (nem mascarado), telefone ou e-mail; até 20, por `name_corporatereason`;
@@ -451,14 +451,14 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `owners(Tenant $tenant): array`: `id` e `name` de `User::eligibleCrmOwners()` (item 12), todos, por `name`.
   * **Por quê:** os dados de apoio do Vendedor (P13), sem devolver o documento (P-08).
 
-- [ ] 40. `app/Providers/AppServiceProvider.php` (alterar)
+- [x] 40. `app/Providers/AppServiceProvider.php` (alterar)
 
   * **Mudança:** no `configureTenantRateLimiters()`, acrescenta dois limitadores, com a mesma chave do `documents-lookup` (`$byTenantUser`: host e usuário):
     * `RateLimiter::for('crm-lookup', …)`, de 30 por minuto, para as três buscas;
     * `RateLimiter::for('crm-quick-contact', …)`, de 10 por minuto, para o cadastro rápido.
   * **Por quê:** a busca exata confirma se um CPF/CNPJ existe, e o cadastro rápido grava dados pessoais (P-08). O limite de 30 por minuto, por host e usuário, restringe essa confirmação, como em Documentações. O limite separado de 10 por minuto impede que o autocomplete consuma a cota do cadastro rápido.
 
-- [ ] 41. `app/Services/ContactService.php` (alterar)
+- [x] 41. `app/Services/ContactService.php` (alterar)
 
   * **Mudança:** acrescenta `storeQuick(array $data, Tenant $tenant): array{contact: Contact, created: bool}`, com a regra de "Cadastro rápido de contato":
     * roda dentro de `$tenant->run` → `DB::transaction`;
@@ -470,7 +470,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * não muda `store` nem `update`.
   * **Por quê:** P13. O e-mail é obrigatório porque quatro pontos enviam e-mail ao contato em Documentações: o `ProposalService`, o `ProposalCostItemService`, o `ProposalTimelineService` e o `AlertOverdueProposalStagesCommand`. Como o cadastro rápido exige e-mail, nenhum contato criado por ele chega a esses envios sem endereço.
 
-- [ ] 42. `database/seeders/CrmDealSeeder.php` (criar)
+- [x] 42. `database/seeders/CrmDealSeeder.php` (criar)
 
   * **Tipo:** seeder de desenvolvimento (P-05, exceção).
   * **Mudança:**
@@ -497,7 +497,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * Roda com `vendor/bin/sail artisan tenants:run db:seed --option="class=CrmDealSeeder"`, como o `TenantUserSeeder` no `composer.json:86`, e depende da `seed_crm_defaults`.
   * **Por quê:** decisão 1 (as oportunidades do mock viram seeder).
 
-- [ ] 43. `tests/Feature/CrmDealQueryServiceTest.php` (criar)
+- [x] 43. `tests/Feature/CrmDealQueryServiceTest.php` (criar)
 
   * **Casos:**
     * as chaves de cada item de `deals` no `board` e na `list` contêm todas as do tipo `CrmDeal` de `resources/js/types/crm/Deal.ts`, exceto `items` e `activities` (P3), mais `priority_label`, `user_is_active`, `is_locked`, `locked_reason`, `items_count` e `activities_count`. A lista de chaves esperadas fica escrita no próprio teste;
@@ -521,7 +521,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
       * uma ganha que foi perdida pelo sistema não conta em `won_this_month`.
     * O isolamento entre tenants (J7) fica no item 44.
 
-- [ ] 44. `tests/Feature/CrmTenantIsolationTest.php` (criar)
+- [x] 44. `tests/Feature/CrmTenantIsolationTest.php` (criar)
 
   * **Casos:** sem `sharedTenant()`, porque o `TenantRegistry::beginShared()` abre uma transação na conexão do tenant, e criar outro tenant dentro dela quebra o isolamento do teste:
     * cria T1 e T2 com `createTenant()` (`tests/Pest.php:81`), que rodam as migrations de tenant, inclusive as do CRM;
@@ -531,7 +531,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * a busca de contatos em T1 não acha o contato de T2;
     * um ID que existe só em T2 lança `ModelNotFoundException` em T1, no `detail` e na `WinCrmDealAction`, e a oportunidade de T2 continua `open` (J7).
 
-- [ ] 45. `tests/Feature/CrmLookupServiceTest.php` (criar)
+- [x] 45. `tests/Feature/CrmLookupServiceTest.php` (criar)
 
   * **Casos:**
     * a busca de contatos acha por nome e por nome fantasia e não devolve documento (nem mascarado), telefone nem e-mail;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Contact;
 use App\Models\Tenant;
 use DB;
+use Illuminate\Validation\ValidationException;
 
 class ContactService
 {
@@ -88,6 +89,50 @@ class ContactService
                 ->where('cpf_cnpj', preg_replace('/\D/', '', $cpfCnpj))
                 ->first();
         });
+    }
+
+    /**
+     * Cadastro rápido de contato do CRM (P13): busca pelo documento ou cria o
+     * contato sem endereço e sem papel. É o ponto de reuso da
+     * `proposta-no-funil` e a terceira variação de "buscar ou criar por
+     * documento", depois do `ApplicantService` e do `SellerService`.
+     *
+     * - Um contato ativo com o documento é devolvido sem alteração.
+     * - O documento de um contato excluído é recusado: quem excluiu foi o
+     *   Cadastros, e o cadastro rápido não restaura.
+     * - Sem celular, o telefone é gravado também no `cell_phone`.
+     *
+     * @param  array{name: string, type: string, cpf_cnpj: string, email: string, phone: string, cell_phone?: string|null}  $data
+     * @return array{contact: Contact, created: bool}
+     *
+     * @throws ValidationException em `cpf_cnpj`, quando o documento é de um contato excluído.
+     */
+    public function storeQuick(array $data, Tenant $tenant): array
+    {
+        return $tenant->run(fn () => DB::transaction(function () use ($data, $tenant) {
+            $existing = $this->getContactByCpfCnpj($data['cpf_cnpj'], $tenant);
+
+            if ($existing !== null) {
+                return ['contact' => $existing, 'created' => false];
+            }
+
+            if ($this->findTrashedByDocument($data['cpf_cnpj']) !== null) {
+                throw ValidationException::withMessages([
+                    'cpf_cnpj' => 'Este documento pertence a um contato excluído. Peça ao responsável pelos Cadastros para restaurá-lo.',
+                ]);
+            }
+
+            $contact = Contact::create([
+                'type' => $data['type'],
+                'name_corporatereason' => $data['name'],
+                'cpf_cnpj' => $data['cpf_cnpj'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'cell_phone' => $data['cell_phone'] ?? $data['phone'],
+            ]);
+
+            return ['contact' => $contact, 'created' => true];
+        }));
     }
 
     /**
