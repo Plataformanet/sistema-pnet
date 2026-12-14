@@ -230,7 +230,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 ### Fase 3: domínio
 
-- [ ] 23. `app/Exceptions/CrmDealTransitionException.php` e `app/Exceptions/CrmCatalogRefusalException.php` (criar)
+- [x] 23. `app/Exceptions/CrmDealTransitionException.php` e `app/Exceptions/CrmCatalogRefusalException.php` (criar)
 
   * **Tipo:** exceções de domínio.
   * **Mudança:**
@@ -253,7 +253,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
   * **Por quê:** as recusas de estado com código fixo (P10) seguem o formato de exceção de domínio das convenções §5.3 e §7.
 
-- [ ] 24. `app/Support/MoneyHelper.php` (alterar)
+- [x] 24. `app/Support/MoneyHelper.php` (alterar)
 
   * **Mudança:** acrescenta `public static function lineGross(string $quantity, int $unitPriceCents): int`, como os outros métodos do `MoneyHelper`, e o PHPDoc da classe passa a dizer "contas e formatação de valores em centavos".
     * Recebe a quantidade como string decimal com até duas casas. O service a normaliza antes, com `number_format((float) $quantity, 2, '.', '')`, que é exato para valores com até duas casas: o request entrega número, e o cast `decimal:2` entrega string.
@@ -262,7 +262,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O PHPDoc declara os limites que garantem que o resultado cabe em `int`: quantidade até 99.999,99 e preço até 100.000.000 centavos (produto abaixo de 10^15, longe do `PHP_INT_MAX`).
   * **Por quê:** P-04. O `round(quantity × unit_price)` em float erra centavos (`0.29 × 50` daria 14). A mesma conta serve ao service e ao seeder.
 
-- [ ] 25. `app/Services/CrmDealHistoryService.php` (criar)
+- [x] 25. `app/Services/CrmDealHistoryService.php` (criar)
 
   * **Mudança:** `record(CrmDeal $deal, CrmDealHistoryEventEnum $event, ?User $actor, ?string $from = null, ?string $to = null, ?CrmLossReason $reason = null, ?Model $trigger = null): CrmDealHistory`.
     * O `source` é `system` quando `$actor` é nulo.
@@ -272,7 +272,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * Na troca de funil, quem chama grava `pipeline_changed` e `stage_changed`, nessa ordem.
   * **Por quê:** o histórico (P21).
 
-- [ ] 26. `app/Services/CrmPipelineService.php` (criar)
+- [x] 26. `app/Services/CrmPipelineService.php` (criar)
 
   * **Mudança:** métodos com `Tenant $tenant` no fim e `run` + `transaction` (§5.1 e §5.2):
     * `store(array $data, Tenant $tenant): CrmPipeline`: cria o funil com as etapas de `$data['stages']` (nome, cor e probabilidade, todos obrigatórios), com ao menos uma, em `order` de 1 a N;
@@ -288,12 +288,12 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * As recusas, as exceções e as mensagens estão na tabela do item 23.
   * **Por quê:** o CRUD de funis e etapas (P11, P12).
 
-- [ ] 27. `app/Services/CrmLossReasonService.php` (criar)
+- [x] 27. `app/Services/CrmLossReasonService.php` (criar)
 
   * **Mudança:** `store(array $data, Tenant $tenant): CrmLossReason`, `update(int $id, array $data, Tenant $tenant): CrmLossReason`, `toggleActive(int $id, Tenant $tenant): CrmLossReason` e `delete(int $id, Tenant $tenant): void`, com as regras da P22. O `delete` conta o uso com `withTrashed()`. As recusas e as mensagens estão na tabela do item 23.
   * **Por quê:** o catálogo de motivos (decisão 4).
 
-- [ ] 28. `app/Services/CrmDealService.php` (criar)
+- [x] 28. `app/Services/CrmDealService.php` (criar)
 
   * **Mudança:** métodos com `Tenant $tenant` no fim e `run` + `transaction` (§5.1 e §5.2), salvo `recalculateTotal` e `lock`, que rodam dentro da transação de quem chama:
     * `findById(int $id, Tenant $tenant): CrmDeal`: carrega a oportunidade (sem as excluídas) para o controller autorizar; `firstOrFail`, que vira 404.
@@ -323,7 +323,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * Toda escrita relê a oportunidade com `lockForUpdate()` e confere o status e a trava na ordem de "Onde cada regra fica" (P18).
   * **Por quê:** as regras da matriz e de "Valor da oportunidade" ficam num só service, que a rota e a `proposta-no-funil` chamam.
 
-- [ ] 29. `app/Services/CrmActivityService.php` (criar)
+- [x] 29. `app/Services/CrmActivityService.php` (criar)
 
   * **Mudança:** métodos com `Tenant $tenant` no fim e `run` + `transaction`:
     * `findById(int $id, Tenant $tenant): CrmActivity`: carrega a atividade com a oportunidade, para o controller autorizar. Usa `whereHas('deal')`: a atividade de uma oportunidade excluída dá `ModelNotFoundException` (404);
@@ -333,7 +333,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * Quem pode editar ou excluir é decidido na policy (`updateActivity`, `deleteActivity`), não aqui.
   * **Por quê:** as atividades (decisão 2).
 
-- [ ] 30. `app/Actions/Crm/WinCrmDealAction.php`, `app/Actions/Crm/LoseCrmDealAction.php` e `app/Actions/Crm/ReopenCrmDealAction.php` (criar)
+- [x] 30. `app/Actions/Crm/WinCrmDealAction.php`, `app/Actions/Crm/LoseCrmDealAction.php` e `app/Actions/Crm/ReopenCrmDealAction.php` (criar)
 
   * **Tipo:** Actions, no modelo do `ConvertQuoteToProposalAction`. A pasta `app/Actions/Crm/` é uma subpasta de `app/Actions/`, que já existe.
   * **Assinaturas:**
@@ -349,7 +349,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * as três gravam o histórico pelo `CrmDealHistoryService`.
   * **Por quê:** decisão 7, R4 e o contrato com a integração.
 
-- [ ] 31. `app/Policies/CrmDealPolicy.php` (criar)
+- [x] 31. `app/Policies/CrmDealPolicy.php` (criar)
 
   * **Mudança:** descoberta pelo nome do model. As abilities seguem a coluna "Quem" da matriz, e toda permissão é conferida com `checkPermissionTo()`, como o `ProposalPolicy.php:20-35`:
     * Nenhuma ability olha o status nem a trava (decisão 6, ajustada na r2).
@@ -359,7 +359,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * Não há abilities próprias para excluir, reabrir, incluir atividade e transferir: as rotas usam `update` ou `view`, e a permissão da rota completa a regra (ver a matriz).
   * **Por quê:** a visibilidade (decisão 12) e a separação entre ver e alterar (`crm.all_deals.edit`).
 
-- [ ] 32. `tests/Feature/CrmDealServiceTest.php` (criar)
+- [x] 32. `tests/Feature/CrmDealServiceTest.php` (criar)
 
   * **Casos:**
     * J1 (criação, primeira etapa, cópia do item, total);
@@ -381,7 +381,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * excluir a única oportunidade de um contato sem papel mantém o contato;
     * um serviço com `sell_value` acima de 100.000.000 centavos, sem `unit_price`, é recusado em `unit_price`.
 
-- [ ] 33. `tests/Feature/CrmDealStatusActionsTest.php` (criar)
+- [x] 33. `tests/Feature/CrmDealStatusActionsTest.php` (criar)
 
   * **Casos:**
     * J2, J3 e J4;
@@ -396,7 +396,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * reabrir com a etapa desativada leva à primeira etapa ativa e grava `stage_changed`; reabrir com o funil desativado recusa `inactive_pipeline`;
     * a Action chamada de dentro de `$tenant->run` e `DB::transaction` externos funciona, e o rollback externo desfaz o Ganho. Isso mostra que ela funciona dentro do `run` e da transação de quem a chama, como a `proposta-no-funil` vai fazer.
 
-- [ ] 34. `tests/Feature/CrmPipelineServiceTest.php` (criar)
+- [x] 34. `tests/Feature/CrmPipelineServiceTest.php` (criar)
 
   * **Casos:**
     * as recusas de exclusão do item 26, na ordem dele: funil padrão e funil com oportunidade; etapa com oportunidade e última etapa ativa (inclusive a única ativa num funil com etapas inativas);
@@ -406,15 +406,15 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `storeStage` entra com `order = max + 1`;
     * `reorderStages` com lista incompleta é recusado, e com lista completa regrava 1 a N.
 
-- [ ] 35. `tests/Feature/CrmLossReasonServiceTest.php` (criar)
+- [x] 35. `tests/Feature/CrmLossReasonServiceTest.php` (criar)
 
   * **Casos:** motivos de sistema não podem ser editados, desativados nem excluídos; motivo usado, inclusive por oportunidade excluída, só desativa; `toggleActive` liga e desliga; motivo desativado sai do `scopeSelectable`.
 
-- [ ] 36. `tests/Feature/CrmActivityServiceTest.php` (criar)
+- [x] 36. `tests/Feature/CrmActivityServiceTest.php` (criar)
 
   * **Casos:** `store` em oportunidade aberta, ganha, perdida e travada; `update` com `completed = true` grava `completed_at`, e com `false` o limpa; `delete` faz soft delete; `findById` da atividade de uma oportunidade excluída lança `ModelNotFoundException`.
 
-- [ ] 37. `tests/Feature/CrmDealPolicyTest.php` (criar)
+- [x] 37. `tests/Feature/CrmDealPolicyTest.php` (criar)
 
   * **Casos:**
     * J5 na policy: dono, outro vendedor, Gestor;
