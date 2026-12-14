@@ -547,7 +547,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 ### Fase 5: HTTP
 
-- [ ] 46. `app/Http/Requests/StoreCrmDealRequest.php`, `UpdateCrmDealRequest.php`, `MoveCrmDealStageRequest.php`, `ChangeCrmDealPipelineRequest.php`, `LoseCrmDealRequest.php`, `TransferCrmDealRequest.php`, `StoreCrmDealItemRequest.php`, `UpdateCrmDealItemRequest.php`, `StoreCrmActivityRequest.php`, `UpdateCrmActivityRequest.php`, `StoreCrmPipelineRequest.php`, `UpdateCrmPipelineRequest.php`, `StoreCrmStageRequest.php`, `UpdateCrmStageRequest.php`, `ReorderCrmStagesRequest.php`, `StoreCrmLossReasonRequest.php`, `UpdateCrmLossReasonRequest.php`, `StoreCrmQuickContactRequest.php`, `CrmContactLookupRequest.php` e `CrmCatalogItemLookupRequest.php` (criar)
+- [x] 46. `app/Http/Requests/StoreCrmDealRequest.php`, `UpdateCrmDealRequest.php`, `MoveCrmDealStageRequest.php`, `ChangeCrmDealPipelineRequest.php`, `LoseCrmDealRequest.php`, `TransferCrmDealRequest.php`, `StoreCrmDealItemRequest.php`, `UpdateCrmDealItemRequest.php`, `StoreCrmActivityRequest.php`, `UpdateCrmActivityRequest.php`, `StoreCrmPipelineRequest.php`, `UpdateCrmPipelineRequest.php`, `StoreCrmStageRequest.php`, `UpdateCrmStageRequest.php`, `ReorderCrmStagesRequest.php`, `StoreCrmLossReasonRequest.php`, `UpdateCrmLossReasonRequest.php`, `StoreCrmQuickContactRequest.php`, `CrmContactLookupRequest.php` e `CrmCatalogItemLookupRequest.php` (criar)
 
   * **Tipo:** Form Requests, com `rules()` e `messages()` em pt-BR (P-11, §6).
   * **Regras de item.** Ficam num só lugar: `StoreCrmDealItemRequest::itemRules(string $prefix): array`, estático. O `StoreCrmDealItemRequest` usa o prefixo vazio, e o `StoreCrmDealRequest` usa `items.*.`. As regras:
@@ -587,7 +587,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
   * **Por quê:** a validação na entrada (§6). As regras de item ficam num só método para o `store` com itens e o `storeItem` não divergirem.
 
-- [ ] 47. `app/Http/Controllers/TenantCrmDealController.php`, `TenantCrmDealStageController.php`, `TenantCrmDealStatusController.php`, `TenantTransferCrmDealController.php`, `TenantCrmDealItemController.php`, `TenantCrmActivityController.php`, `TenantCrmPipelineController.php`, `TenantCrmStageController.php`, `TenantCrmLossReasonController.php`, `TenantStoreCrmQuickContactController.php` e `TenantCrmLookupController.php` (criar)
+- [x] 47. `app/Http/Controllers/TenantCrmDealController.php`, `TenantCrmDealStageController.php`, `TenantCrmDealStatusController.php`, `TenantTransferCrmDealController.php`, `TenantCrmDealItemController.php`, `TenantCrmActivityController.php`, `TenantCrmPipelineController.php`, `TenantCrmStageController.php`, `TenantCrmLossReasonController.php`, `TenantStoreCrmQuickContactController.php` e `TenantCrmLookupController.php` (criar)
 
   * **Tipo:** controllers finos, com os services e as Actions por injeção (§5.3). Os de uma ação só seguem o nome `Tenant<Verbo><Recurso>Controller` e usam `__invoke` (§4a).
   * **Controllers, métodos e mensagens de sucesso:**
@@ -643,7 +643,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O `TenantCrmLookupController` devolve `response()->json(['contacts' => [...]])`, `response()->json(['items' => [...]])` e `response()->json(['owners' => [...]])`, com as chaves de "Buscas (P13)". A `ValidationException` é relançada (422 padrão do Laravel). Uma falha inesperada faz o mesmo `Log::error` da ordem dos `catch` (sem `getMessage()`; a V8 do `TenantApplicantLookupController:29` não é copiada) e devolve status 500 com `{message: '<mensagem em pt-BR>'}`.
   * **Por quê:** as rotas de escrita e de busca (P-07), com as recusas tratadas no formato da §7.
 
-- [ ] 48. `routes/tenant.php` (alterar)
+- [x] 48. `routes/tenant.php` (alterar)
 
   * **Mudança:**
     * Acrescenta as 33 rotas novas da tabela "Rotas e permissões", no grupo das rotas atuais do CRM, com os `use` dos controllers novos.
@@ -654,7 +654,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * As duas rotas atuais não mudam.
   * **Por quê:** P-07, R1, e o limite das buscas e do cadastro rápido (P-08).
 
-- [ ] 49. `tests/Feature/CrmRoutesTest.php` (criar)
+- [x] 49. `tests/Feature/CrmRoutesTest.php` (criar)
 
   * **Casos:** no modelo do `DocumentsRoutesTest`:
     * toda rota `tenant.crm.*` tem `Authenticate` e um só middleware `permission:`, cujo valor lista só permissões `crm.*`; as buscas de itens e de contatos levam duas, separadas por `|` (item 48);
@@ -665,7 +665,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * toda rota `tenant.crm.*` tem o `RedirectProposalRestrictedUsersMiddleware`;
     * a chave dos dois limitadores separa tenants: o mesmo ID de usuário em dois hosts gera chaves diferentes, como no `DocumentsRoutesTest.php:55-67`.
 
-- [ ] 50. `tests/Feature/CrmHttpTest.php` (criar)
+- [x] 50. `tests/Feature/CrmHttpTest.php` (criar)
 
   * **Mecânica:** o controller é chamado direto, como no `AuthTenantLoginRedirectTest.php:19-30` (o projeto não usa testes HTTP pelo domínio):
     * um helper local, `crmControllerRequest(string $class, array $data, User $user, ?int $routeId = null)`, monta o request com `setContainer`, `setRedirector`, `setUserResolver(fn () => $user)` e `setLaravelSession(app('session.store'))` e, quando há ID, com o `setRouteResolver`, e chama `validateResolved()`. Antes de chamar o controller, o helper autentica o usuário com `test()->actingAs($user)`: o `Gate` lê o usuário do guard, e não o do request. O `setUserResolver` continua, porque alimenta o `$request->user()` que o controller passa ao service. O `formRequest()` de `tests/Pest.php` não serve, porque não configura o redirector nem o usuário;
