@@ -179,7 +179,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
 
 ### Fase 2: permissões e padrões de cargo
 
-- [ ] 18. `database/migrations/central/2026_12_09_100000_seed_crm_write_permissions.php` (criar)
+- [x] 18. `database/migrations/central/2026_12_09_100000_seed_crm_write_permissions.php` (criar)
 
   * **Tipo:** migration central, query builder, idempotente por `name` (P-05).
   * **Mudança:**
@@ -187,7 +187,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `down()` apaga essas 13.
   * **Por quê:** o catálogo central (P6).
 
-- [ ] 19. `app/Services/TenantPermissionService.php` (alterar)
+- [x] 19. `app/Services/TenantPermissionService.php` (alterar)
 
   * **Mudança:**
     * Acrescenta `private function crmRoleDefaults(): array`, com `@return array<string, array<int, string>>` no PHPDoc, que devolve a tabela "Padrões por cargo" por rótulo de cargo (Gestor, Vendedor, Analista).
@@ -195,7 +195,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * O `applyRoleDefaults()` passa a chamar `applyCrmRoleDefaults()` no fim, sem mesclar listas.
   * **Por quê:** R2 e o afastamento da §9.
 
-- [ ] 20. `database/migrations/tenant/2026_12_09_100008_sync_crm_write_permissions.php` (criar)
+- [x] 20. `database/migrations/tenant/2026_12_09_100008_sync_crm_write_permissions.php` (criar)
 
   * **Tipo:** migration de dados do tenant, pelo `TenantPermissionService` (P-05, R2).
   * **Mudança:**
@@ -203,7 +203,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * `down()`: apaga as 13 permissões com `DB::table('permissions')->whereIn('name', […])->delete()` (as ligações em `role_has_permissions` saem pela FK em cascata) e chama `forgetCachedPermissions()`. O `delete()` segue o `up()` da `2026_12_04_100002_sync_services_permissions_and_remove_billable.php` (linha 38). Sem o model do Spatie (V6, P-05).
   * **Por quê:** levar as permissões e os padrões aos tenants que já existem (J6).
 
-- [ ] 21. `tests/Feature/CrmPermissionsTest.php` (alterar)
+- [x] 21. `tests/Feature/CrmPermissionsTest.php` (alterar)
 
   * **Testes existentes que mudam:**
     * "o catálogo central tem o módulo CRM core com as permissões de menu" passa a esperar as 15 `crm.*` no módulo, por causa da migration central (item 18);
@@ -218,7 +218,7 @@ A ordem abaixo é a de execução, em seis fases. Cada fase termina num ponto de
     * rodar a migration duas vezes não duplica nada.
   * **Por quê:** J6. A §11 proíbe apagar teste sem aprovação; os testes listados acima são reescritos, não apagados.
 
-- [ ] 22. `tests/Feature/TenantPermissionServiceTest.php` (alterar)
+- [x] 22. `tests/Feature/TenantPermissionServiceTest.php` (alterar)
 
   * **Teste existente que muda:** o teste "provisioning grants the default permissions of the operational roles" (começa na linha 85) passa a esperar, para o Analista, as `documents.*` mais as 6 do CRM.
   * **Casos novos:** o `applyRoleDefaults()` no provisionamento dá ao Gestor e ao Vendedor os padrões do CRM; o `applyCrmRoleDefaults()` não mexe num cargo que já tem alguma `crm.*`.

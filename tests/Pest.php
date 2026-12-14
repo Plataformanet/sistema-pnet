@@ -173,6 +173,24 @@ function formRequest(string $class, array $data = [], array $files = []): FormRe
 }
 
 /**
+ * Padrão do CRM do Vendedor e do Analista (specs/002-crm-funil-vendas), em
+ * ordem alfabética.
+ *
+ * @return array<int, string>
+ */
+function crmOperationalPermissionNames(): array
+{
+    return [
+        'crm.deals.create',
+        'crm.deals.delete',
+        'crm.deals.edit',
+        'crm.deals.view',
+        'crm.loss_reasons.view',
+        'crm.pipelines.view',
+    ];
+}
+
+/**
  * Cria no tenant um usuário com o cargo informado, garantindo que o cargo
  * tenha as permissões listadas. Usado nos testes de visibilidade de propostas.
  *
