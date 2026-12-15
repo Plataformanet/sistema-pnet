@@ -694,11 +694,11 @@ vendor/bin/sail php -r 'foreach (json_decode(shell_exec("php artisan route:list 
 
 ### Fase 6: fechamento
 
-- [ ] 51. `specs/violacoes-conhecidas.md` (sem mudança prevista)
+- [x] 51. `specs/violacoes-conhecidas.md` (sem mudança prevista)
 
   * **Mudança:** nenhuma. A feature não corrige nem cria violação. Se a revisão encontrar uma, ela entra aqui no mesmo commit (D-02, exceção a).
 
-- [ ] 52. `docs/modulos/crm/overview.md` (alterar, na conclusão)
+- [x] 52. `docs/modulos/crm/overview.md` (alterar, na conclusão)
 
   * **Mudança:** reescrito para o estado real, por pedido do autor (P23):
     * modelo de dados, estados, matriz de ações, permissões e padrões de cargo;
@@ -706,17 +706,17 @@ vendor/bin/sail php -r 'foreach (json_decode(shell_exec("php artisan route:list 
     * sai a automação Ganho → contas a receber, a baixa de estoque e o termo "itens da proposta comercial".
   * **Por quê:** D-02, a pedido do autor.
 
-- [ ] 53. `docs/arquitetura/database_dictionary.md` e `docs/arquitetura/system_routes.md` (alterar na conclusão, só com autorização do autor)
+- [x] 53. `docs/arquitetura/database_dictionary.md` e `docs/arquitetura/system_routes.md` (alterar na conclusão, só com autorização do autor)
 
   * **Mudança:** as sete tabelas e as 33 rotas novas. Na conclusão, pedir ao autor autorização para atualizar (D-02). Sem a autorização, nada muda.
   * **Por quê:** os documentos descritivos acompanham o código (D-01).
 
 ### Verificação
 
-- [ ] **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
-- [ ] **Migrations:** `vendor/bin/sail artisan migrate --path=database/migrations/central` e `vendor/bin/sail artisan tenants:migrate` rodados duas vezes, sem erro e sem duplicar dados. Depois, `vendor/bin/sail artisan tenants:rollback --step=9` (as nove migrations de tenant desta feature) e `vendor/bin/sail artisan migrate:rollback --path=database/migrations/central --step=1`, e as duas aplicadas de novo. Depois da reaplicação, o Gestor, o Vendedor e o Analista ficam só com `crm.deals.view` e `crm.pipelines.view`, e o Administrador fica com as 15 `crm.*` (ver "Riscos").
-- [ ] **Testes da feature:** todos os arquivos dos pontos de checagem das Fases 1 a 5 (a Fase 1 inclui `ClientServiceTest`, `EmployeeServiceTest` e `SupplierServiceTest`, por causa do `hasRemainingRoles`).
-- [ ] **Suíte completa:** antes de integrar na `dev` e na `main` (P-09). Roda em segundo plano, porque neste ambiente local (WSL2 em disco rígido) leva horas; a §11 registra cerca de 9 min num ambiente comum.
-- [ ] **Rotas:** `vendor/bin/sail artisan route:list --name=tenant.crm` mostra as 35 rotas (33 novas e 2 antigas), e o comando da §8 (no ponto de checagem da Fase 5) não lista nenhuma `tenant.crm.*`.
-- [ ] **Seeder:** `vendor/bin/sail artisan tenants:run db:seed --option="class=CrmDealSeeder"` num tenant local, rodado duas vezes sem duplicar dados, e o `board` devolve as oportunidades abertas criadas pelo seeder, conferidas por `tinker`.
-- [ ] **Revisão:** cada fase passa pelo subagente `laravel-code-reviewer` antes de ser fechada.
+- [x] **Formatação:** `vendor/bin/sail bin pint --dirty --format agent`.
+- [x] **Migrations:** `vendor/bin/sail artisan migrate --path=database/migrations/central` e `vendor/bin/sail artisan tenants:migrate` rodados duas vezes, sem erro e sem duplicar dados. Depois, `vendor/bin/sail artisan tenants:rollback --step=9` (as nove migrations de tenant desta feature) e `vendor/bin/sail artisan migrate:rollback --path=database/migrations/central --step=1`, e as duas aplicadas de novo. Depois da reaplicação, o Gestor, o Vendedor e o Analista ficam só com `crm.deals.view` e `crm.pipelines.view`, e o Administrador fica com as 15 `crm.*` (ver "Riscos").
+- [x] **Testes da feature:** todos os arquivos dos pontos de checagem das Fases 1 a 5 (a Fase 1 inclui `ClientServiceTest`, `EmployeeServiceTest` e `SupplierServiceTest`, por causa do `hasRemainingRoles`).
+- [x] **Suíte completa:** antes de integrar na `dev` e na `main` (P-09). Roda em segundo plano, porque neste ambiente local (WSL2 em disco rígido) leva horas; a §11 registra cerca de 9 min num ambiente comum.
+- [x] **Rotas:** `vendor/bin/sail artisan route:list --name=tenant.crm` mostra as 35 rotas (33 novas e 2 antigas), e o comando da §8 (no ponto de checagem da Fase 5) não lista nenhuma `tenant.crm.*`.
+- [x] **Seeder:** `vendor/bin/sail artisan tenants:run db:seed --option="class=CrmDealSeeder"` num tenant local, rodado duas vezes sem duplicar dados, e o `board` devolve as oportunidades abertas criadas pelo seeder, conferidas por `tinker`.
+- [x] **Revisão:** cada fase passa pelo subagente `laravel-code-reviewer` antes de ser fechada.

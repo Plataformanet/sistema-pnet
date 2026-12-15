@@ -58,6 +58,25 @@ test('store cria o funil com as etapas em ordem de 1 a N, não padrão e ativo',
     });
 });
 
+test('store recusa um funil sem etapas, em stages, e não grava nada', function (array $data) {
+    $this->tenant->run(function () use ($data) {
+        $countBefore = CrmPipeline::count();
+
+        try {
+            $this->service->store($data, $this->tenant);
+            $errors = null;
+        } catch (ValidationException $e) {
+            $errors = $e->errors();
+        }
+
+        expect($errors)->toBe(['stages' => ['Informe ao menos uma etapa.']])
+            ->and(CrmPipeline::count())->toBe($countBefore);
+    });
+})->with([
+    'stages vazio' => [['name' => 'Funil vazio', 'stages' => []]],
+    'sem a chave stages' => [['name' => 'Funil vazio']],
+]);
+
 test('excluir funil recusa, nesta ordem, o padrão e o funil com oportunidade; sem uso, apaga o funil e as etapas', function () {
     $this->tenant->run(function () {
         $default = CrmPipeline::where('code', 'default')->firstOrFail();

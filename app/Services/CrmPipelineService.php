@@ -26,14 +26,22 @@ class CrmPipelineService
 
     private const LAST_ACTIVE_STAGE_REFUSAL = 'O funil precisa ter ao menos uma etapa ativa.';
 
+    private const EMPTY_STAGES_REFUSAL = 'Informe ao menos uma etapa.';
+
     /**
      * Cria o funil com as etapas informadas (ao menos uma), em ordem de 1 a N.
      *
      * @param  array{name: string, stages: array<int, array{name: string, color: string, probability: int}>}  $data
+     *
+     * @throws ValidationException em `stages` quando não vem nenhuma etapa.
      */
     public function store(array $data, Tenant $tenant): CrmPipeline
     {
         return $tenant->run(fn () => DB::transaction(function () use ($data) {
+            if (($data['stages'] ?? []) === []) {
+                throw ValidationException::withMessages(['stages' => self::EMPTY_STAGES_REFUSAL]);
+            }
+
             $pipeline = CrmPipeline::create([
                 'name' => $data['name'],
                 'is_default' => false,

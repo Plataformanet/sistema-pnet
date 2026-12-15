@@ -7,6 +7,7 @@ use App\Models\CrmDeal;
 use App\Models\CrmDealItem;
 use App\Models\Product;
 use App\Models\Service;
+use App\Support\MoneyHelper;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -32,7 +33,7 @@ class CrmDealItemFactory extends Factory
             'unit_price' => $this->faker->numberBetween(1_000, 500_000),
             'quantity' => '1.00',
             'discount' => 0,
-            'total_price' => fn (array $attributes) => (int) round($attributes['unit_price'] * (float) $attributes['quantity']) - $attributes['discount'],
+            'total_price' => fn (array $attributes) => MoneyHelper::lineGross(number_format((float) $attributes['quantity'], 2, '.', ''), (int) $attributes['unit_price']) - (int) $attributes['discount'],
         ];
     }
 

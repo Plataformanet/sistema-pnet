@@ -312,3 +312,22 @@ Os links de definição e redefinição de senha são gerados e conferidos no **
 *   **Uso único:** quando a senha é definida por qualquer um dos links, os tokens pendentes das duas tabelas para aquele e-mail são apagados.
 *   **Broker criado na hora:** o service monta um broker novo a cada uso, dentro de `$tenant->run()`, porque o broker guarda a conexão de banco de quando foi criado.
 
+
+---
+
+## 7. Módulo CRM (Funil de Vendas)
+
+Criado pela [`specs/002-crm-funil-vendas`](../../specs/002-crm-funil-vendas/). Todas as tabelas vivem no **banco do tenant**. Valores em dinheiro são `unsignedBigInteger` em **centavos**. As regras de negócio estão em [`docs/modulos/crm/overview.md`](../modulos/crm/overview.md).
+
+| Tabela | Campos principais | Observações |
+| :--- | :--- | :--- |
+| `crm_pipelines` | `name` (100), `code` (50, opcional, único), `is_default`, `is_active` | Funis. O "Funil padrão" (`code = default`) é criado pela migration `seed_crm_defaults`. Sempre há um padrão, que não pode ser excluído nem desativado. |
+| `crm_stages` | `crm_pipeline_id` (FK `restrict`), `name` (100), `order` (smallint), `probability` (0 a 100), `color` (hex, 7), `is_active` | Etapas do funil. Índice `(crm_pipeline_id, order)`. As quatro etapas do funil padrão vêm da `seed_crm_defaults`. |
+| `crm_loss_reasons` | `code` (50, opcional, único), `name` (100), `is_system`, `is_active` | Motivos de perda. Seis criados pela `seed_crm_defaults`: `price`, `competitor`, `deadline`, `withdrawal` (do usuário) e `proposal_canceled`, `proposal_deleted` (de sistema). |
+| `crm_deals` | `user_id` (dono), `contact_id`, `crm_pipeline_id`, `crm_stage_id`, `title` (150), `priority` (`low`/`medium`/`high`), `expected_close_date`, `total_value`, `status` (`open`/`won`/`lost`), `won_at`, `lost_at`, `crm_loss_reason_id`, `lost_note` (500), `locked_at`, `locked_reason` (255) | Oportunidades. Todas as FKs são `restrict`. Usa soft delete. Índices `(crm_pipeline_id, status)` e `(user_id, status)`. `total_value` é gravado só pelo `CrmDealService::recalculateTotal`. |
+| `crm_deal_items` | `crm_deal_id` (FK `cascade`), `item_type` (`product`/`service`/`custom`), `product_id` e `service_id` (FK `nullOnDelete`), `name` (150), `unit_price`, `quantity` (`decimal(7,2)`), `discount`, `total_price` | Itens da oportunidade. Guardam cópia do nome e do preço. `total_price` = `MoneyHelper::lineGross(quantity, unit_price)` − `discount`. |
+| `crm_activities` | `crm_deal_id` (FK `cascade`), `user_id` (autor, FK `restrict`), `type` (`call`/`meeting`/`email`/`task`/`note`), `description`, `due_date`, `completed_at` | Linha do tempo da oportunidade. Usa soft delete. |
+| `crm_deal_histories` | `crm_deal_id` (FK `cascade`), `event` (30), `source` (`user`/`system`), `user_id` (FK `nullOnDelete`), `from_value`, `to_value` (255), `loss_reason_code`, `loss_reason_name`, `trigger_type`, `trigger_id`, `created_at` | Histórico (só inserção, sem `updated_at`). Eventos de `CrmDealHistoryEventEnum`: `created`, `stage_changed`, `pipeline_changed`, `won`, `lost`, `reopened`, `owner_changed`, `locked`, `deleted`. Os valores guardam o texto da época (nomes de etapa, funil, dono e a cópia do motivo). Índice `(crm_deal_id, created_at)`. |
+
+*   **`contacts`:** sem mudança de schema. O CRM cria contatos pelo cadastro rápido (`ContactService::storeQuick`), sem papel de cliente, fornecedor ou funcionário, e `Contact::hasRemainingRoles()` passa a contar as oportunidades não excluídas.
+*   **Permissões:** a migration central `seed_crm_write_permissions` insere 13 permissões `crm.*`, que com `crm.deals.view` e `crm.pipelines.view` somam 15. A migration de tenant `sync_crm_write_permissions` as sincroniza conforme o plano e aplica os padrões de cargo.
