@@ -56,28 +56,6 @@ function crmDealServiceUser(Tenant $tenant, array $permissions = ['crm.deals.edi
 }
 
 /**
- * Ativa módulos para o tenant, no banco central (o tenant compartilhado não
- * tem linhas em `tenant_modules`).
- *
- * @param  array<int, string>  $slugs
- */
-function crmDealServiceActivateModules(Tenant $tenant, array $slugs): void
-{
-    $central = DB::connection(config('tenancy.database.central_connection'));
-
-    foreach ($slugs as $slug) {
-        $central->table('tenant_modules')->insert([
-            'tenant_id' => $tenant->getTenantKey(),
-            'module_id' => $central->table('modules')->where('slug', $slug)->value('id'),
-            'is_active' => true,
-            'activated_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-}
-
-/**
  * Dados mínimos de criação, no funil padrão. Roda dentro do contexto do tenant.
  *
  * @param  array<string, mixed>  $overrides
@@ -129,7 +107,7 @@ function crmDealServiceStage(string $name): CrmStage
 }
 
 test('J1: cria a oportunidade na primeira etapa ativa, com a cópia do item, o total e o histórico', function () {
-    crmDealServiceActivateModules($this->tenant, ['services']);
+    activateTenantModules($this->tenant, ['services']);
     $seller = crmDealServiceUser($this->tenant);
 
     $this->tenant->run(function () use ($seller) {
@@ -361,7 +339,7 @@ test('updateItem e deleteItem com item de outra oportunidade lançam ModelNotFou
 });
 
 test('produto indisponível é recusado no storeItem; itens existentes continuam editáveis sem o catálogo e sem o módulo', function () {
-    crmDealServiceActivateModules($this->tenant, ['products']);
+    activateTenantModules($this->tenant, ['products']);
     $seller = crmDealServiceUser($this->tenant);
 
     $this->tenant->run(function () use ($seller) {
@@ -515,7 +493,7 @@ test('excluir a única oportunidade de um contato sem papel mantém o contato', 
 });
 
 test('um serviço com sell_value acima de 100.000.000 centavos, sem unit_price, é recusado em unit_price', function () {
-    crmDealServiceActivateModules($this->tenant, ['services']);
+    activateTenantModules($this->tenant, ['services']);
     $seller = crmDealServiceUser($this->tenant);
 
     $this->tenant->run(function () use ($seller) {

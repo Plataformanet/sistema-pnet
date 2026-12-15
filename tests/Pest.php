@@ -11,6 +11,7 @@ use App\Models\Proposal;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -107,6 +108,29 @@ function makeTenant(array $attributes = []): Tenant
         'name' => 'Tenant de teste',
         'is_active' => true,
     ], $attributes)));
+}
+
+/**
+ * Ativa os módulos informados (por slug) para o tenant, inserindo linhas
+ * ativas em `tenant_modules` no banco central. Use com o sharedTenant(), que
+ * não tem módulos ativos.
+ *
+ * @param  array<int, string>  $slugs
+ */
+function activateTenantModules(Tenant $tenant, array $slugs): void
+{
+    $central = DB::connection(config('tenancy.database.central_connection'));
+
+    foreach ($slugs as $slug) {
+        $central->table('tenant_modules')->insert([
+            'tenant_id' => $tenant->getTenantKey(),
+            'module_id' => $central->table('modules')->where('slug', $slug)->value('id'),
+            'is_active' => true,
+            'activated_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
 }
 
 /**

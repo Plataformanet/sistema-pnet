@@ -72,21 +72,6 @@ function clearTenantCrmPermissions(): void
 }
 
 /**
- * Ativa o módulo CRM para o tenant, no banco central.
- */
-function activateCrmModuleForTenant(string $centralConnection, string $tenantId): void
-{
-    DB::connection($centralConnection)->table('tenant_modules')->insert([
-        'tenant_id' => $tenantId,
-        'module_id' => Module::on($centralConnection)->where('slug', 'crm')->value('id'),
-        'is_active' => true,
-        'activated_at' => now(),
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-}
-
-/**
  * Nomes das `crm.*` de um cargo do tenant atual, em ordem alfabética.
  *
  * @return array<int, string>
@@ -133,21 +118,12 @@ test('o tenant provisionado com o plano completo recebe as permissões do CRM e 
 });
 
 test('a migration do tenant atribui as permissões do CRM ao Administrador quando o plano tem o módulo (V-12)', function () {
-    $crmId = Module::on($this->central)->where('slug', 'crm')->value('id');
-
     $this->tenant->run(function () {
         Permission::where('name', 'like', 'crm.%')->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     });
 
-    DB::connection($this->central)->table('tenant_modules')->insert([
-        'tenant_id' => $this->tenant->getTenantKey(),
-        'module_id' => $crmId,
-        'is_active' => true,
-        'activated_at' => now(),
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
+    activateTenantModules($this->tenant, ['crm']);
 
     $this->tenant->run(function () {
         runCrmTenantMigration();
@@ -208,7 +184,7 @@ test('a migration central das permissões de escrita do CRM é idempotente e com
 
 test('a migration de tenant dá as 15 ao Administrador e ao Gestor e o padrão ao Vendedor e ao Analista', function () {
     $this->tenant->run(fn () => clearTenantCrmPermissions());
-    activateCrmModuleForTenant($this->central, $this->tenant->getTenantKey());
+    activateTenantModules($this->tenant, ['crm']);
 
     $this->tenant->run(function () {
         runCrmWriteTenantMigration();
@@ -228,7 +204,7 @@ test('a migration de tenant não mexe no cargo que já tem alguma permissão do 
             ->givePermissionTo(Permission::findOrCreate('crm.deals.view', 'web'));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     });
-    activateCrmModuleForTenant($this->central, $this->tenant->getTenantKey());
+    activateTenantModules($this->tenant, ['crm']);
 
     $this->tenant->run(function () {
         runCrmWriteTenantMigration();
@@ -249,7 +225,7 @@ test('a migration de tenant não cria permissões do CRM quando o plano não tem
 
 test('rodar a migration de tenant duas vezes não duplica permissões nem ligações', function () {
     $this->tenant->run(fn () => clearTenantCrmPermissions());
-    activateCrmModuleForTenant($this->central, $this->tenant->getTenantKey());
+    activateTenantModules($this->tenant, ['crm']);
 
     $this->tenant->run(function () {
         runCrmWriteTenantMigration();

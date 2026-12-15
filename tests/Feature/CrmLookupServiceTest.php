@@ -6,11 +6,9 @@ use App\Models\Contact;
 use App\Models\CrmDeal;
 use App\Models\Product;
 use App\Models\Service;
-use App\Models\Tenant;
 use App\Models\User;
 use App\Services\ContactService;
 use App\Services\CrmLookupService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -25,28 +23,6 @@ afterEach(function () {
     // Os casos criam permissões e cargos dentro da transação do teste.
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 });
-
-/**
- * Ativa módulos para o tenant, no banco central (o tenant compartilhado não
- * tem linhas em `tenant_modules`).
- *
- * @param  array<int, string>  $slugs
- */
-function crmLookupActivateModules(Tenant $tenant, array $slugs): void
-{
-    $central = DB::connection(config('tenancy.database.central_connection'));
-
-    foreach ($slugs as $slug) {
-        $central->table('tenant_modules')->insert([
-            'tenant_id' => $tenant->getTenantKey(),
-            'module_id' => $central->table('modules')->where('slug', $slug)->value('id'),
-            'is_active' => true,
-            'activated_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-}
 
 /**
  * Dados válidos do cadastro rápido.
@@ -104,7 +80,7 @@ test('o documento completo, com ou sem máscara, acha o contato; um trecho de d�
 });
 
 test('a busca de itens não traz indisponíveis nem itens de módulo inativo', function () {
-    crmLookupActivateModules($this->tenant, ['products']);
+    activateTenantModules($this->tenant, ['products']);
 
     $available = $this->tenant->run(function () {
         $available = Product::factory()->create(['name' => 'Telha Colonial']);
