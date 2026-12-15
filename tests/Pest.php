@@ -11,6 +11,7 @@ use App\Models\Proposal;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -110,6 +111,29 @@ function makeTenant(array $attributes = []): Tenant
 }
 
 /**
+ * Ativa os módulos informados (por slug) para o tenant, inserindo linhas
+ * ativas em `tenant_modules` no banco central. Use com o sharedTenant(), que
+ * não tem módulos ativos.
+ *
+ * @param  array<int, string>  $slugs
+ */
+function activateTenantModules(Tenant $tenant, array $slugs): void
+{
+    $central = DB::connection(config('tenancy.database.central_connection'));
+
+    foreach ($slugs as $slug) {
+        $central->table('tenant_modules')->insert([
+            'tenant_id' => $tenant->getTenantKey(),
+            'module_id' => $central->table('modules')->where('slug', $slug)->value('id'),
+            'is_active' => true,
+            'activated_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+}
+
+/**
  * Cria um lançamento financeiro real (conta a pagar ou a receber) para o contato,
  * vinculado ao papel informado. É o que bloqueia a exclusão do papel nos cadastros.
  *
@@ -170,6 +194,24 @@ function formRequest(string $class, array $data = [], array $files = []): FormRe
     $request->validateResolved();
 
     return $request;
+}
+
+/**
+ * Padrão do CRM do Vendedor e do Analista (specs/002-crm-funil-vendas), em
+ * ordem alfabética.
+ *
+ * @return array<int, string>
+ */
+function crmOperationalPermissionNames(): array
+{
+    return [
+        'crm.deals.create',
+        'crm.deals.delete',
+        'crm.deals.edit',
+        'crm.deals.view',
+        'crm.loss_reasons.view',
+        'crm.pipelines.view',
+    ];
 }
 
 /**

@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\RolesEnum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -73,6 +74,26 @@ class User extends Authenticatable
         $roles = $this->getRoleNames();
 
         return $roles->isNotEmpty() && $roles->diff(RolesEnum::proposalRestrictedLabels())->isEmpty();
+    }
+
+    /**
+     * Donos válidos de oportunidade do CRM (decisão 13): ativos, não excluídos
+     * e com `crm.deals.edit`, pelo cargo ou como permissão direta. É a única
+     * definição de dono válido do CRM: o cadastro, a transferência e a busca
+     * de donos usam este escopo.
+     *
+     * Não usa `User::permission()`, que lança `PermissionDoesNotExist` quando a
+     * permissão não existe no tenant: aqui o resultado é só uma lista vazia.
+     */
+    public function scopeEligibleCrmOwners(Builder $query): Builder
+    {
+        $permission = 'crm.deals.edit';
+
+        return $query
+            ->where('status', true)
+            ->where(fn (Builder $query) => $query
+                ->whereHas('roles.permissions', fn (Builder $query) => $query->where('name', $permission))
+                ->orWhereHas('permissions', fn (Builder $query) => $query->where('name', $permission)));
     }
 
     /**

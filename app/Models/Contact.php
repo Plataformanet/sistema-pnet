@@ -6,6 +6,7 @@ use App\Enums\ContactTypeEnum;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Contact extends Model
@@ -71,6 +72,14 @@ class Contact extends Model
     }
 
     /**
+     * @return HasMany<CrmDeal, $this>
+     */
+    public function crmDeals(): HasMany
+    {
+        return $this->hasMany(CrmDeal::class, 'contact_id');
+    }
+
+    /**
      * Indica se o contato ainda possui algum papel cadastral vinculado.
      */
     public function hasRemainingRoles(): bool
@@ -82,7 +91,8 @@ class Contact extends Model
                 ->orWhereHas('supplier')
                 ->orWhereHas('employee')
                 ->orWhereHas('applicant')
-                ->orWhereHas('seller'))
+                ->orWhereHas('seller')
+                ->orWhereHas('crmDeals'))
             ->exists();
     }
 

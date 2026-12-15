@@ -134,6 +134,70 @@ class TenantPermissionService
                 ->firstOrFail()
                 ->givePermissionTo($existing->intersect($permissions)->values()->all());
         }
+
+        $this->applyCrmRoleDefaults();
+    }
+
+    /**
+     * Concede os padrões do CRM aos cargos operacionais, entre as permissões que
+     * o tenant tem (o plano limita). Só mexe no cargo que ainda não tem nenhuma
+     * permissão `crm.*`, para não desfazer um ajuste do administrador. Roda no
+     * provisionamento e na migration `sync_crm_write_permissions`, que leva os
+     * padrões aos tenants que já existem (specs/002-crm-funil-vendas, afastamento
+     * da §9).
+     *
+     * Exige o contexto do tenant já inicializado.
+     */
+    public function applyCrmRoleDefaults(): void
+    {
+        $existing = Permission::pluck('name');
+
+        foreach ($this->crmRoleDefaults() as $roleName => $permissions) {
+            $role = Role::where('name', $roleName)->first();
+
+            if ($role === null || $role->permissions()->where('name', 'like', 'crm.%')->exists()) {
+                continue;
+            }
+
+            $role->givePermissionTo($existing->intersect($permissions)->values()->all());
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Padrões do CRM por cargo (rótulo do cargo => permissões). O Administrador
+     * fica de fora: recebe todas pelo apply().
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function crmRoleDefaults(): array
+    {
+        $operational = [
+            'crm.deals.view',
+            'crm.deals.create',
+            'crm.deals.edit',
+            'crm.deals.delete',
+            'crm.pipelines.view',
+            'crm.loss_reasons.view',
+        ];
+
+        return [
+            RolesEnum::MANAGER->label() => [
+                ...$operational,
+                'crm.all_deals.view',
+                'crm.all_deals.edit',
+                'crm.deal_owners.edit',
+                'crm.pipelines.create',
+                'crm.pipelines.edit',
+                'crm.pipelines.delete',
+                'crm.loss_reasons.create',
+                'crm.loss_reasons.edit',
+                'crm.loss_reasons.delete',
+            ],
+            RolesEnum::SELLER->label() => $operational,
+            RolesEnum::ANALYST->label() => $operational,
+        ];
     }
 
     /**

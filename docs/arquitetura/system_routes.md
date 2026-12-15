@@ -468,3 +468,78 @@ Agrupado no menu em "Documentações" (módulo `documents`). Todas as rotas fica
 | **POST** | `/documents/reports/finished-proposals/download` | `tenant.documents.reports.finished-proposals.download` | `permission:documents.reports.view` |
 
 > `finished-proposals.list` filtra por `start_date`, `end_date` e `development_id` na query string, com 25 propostas por página. `finished-proposals.download` recebe `proposal_ids` ou `all_matching` com os mesmos filtros. Até o limite síncrono, responde com o ZIP. Acima dele, responde **202** e gera o ZIP na fila, enviando o link por e-mail. Sem nenhum documento disponível, ou acima do teto, responde **422**. `downloads.show` é o link assinado do e-mail: só encontra o arquivo na pasta do usuário logado, então não serve a outra pessoa.
+
+---
+
+### 2.8. Módulo CRM (Funil de Vendas)
+Módulo `crm`. Todas as rotas ficam sob `/crm/...`, com nomes `tenant.crm.<recurso>.<ação>`, no grupo `Authenticate` + `RedirectProposalRestrictedUsersMiddleware`, e com o middleware de permissão `crm.*`. As rotas com `{id}` ou `{itemId}` aceitam só dígitos (outro valor dá 404). Regras de negócio em [`docs/modulos/crm/overview.md`](../modulos/crm/overview.md).
+
+*   **Regras por registro (`CrmDealPolicy`):** além da permissão da rota, as ações numa oportunidade passam pela policy. Sem `crm.all_deals.view` nem `crm.all_deals.edit`, o usuário só vê as próprias; alterar a de outro dono exige `crm.all_deals.edit`. A coluna "Ability" diz o que o controller confere com `Gate::authorize`.
+*   **Respostas:** as escritas respondem `redirect()->back()` com flash em pt-BR (`success`). Uma recusa de estado (`CrmDealTransitionException`) ou de catálogo (`CrmCatalogRefusalException`) volta como flash `warning` com a mensagem; uma falha inesperada, como flash `error`, com `Log::error` sem dados pessoais. O cadastro rápido e as buscas respondem JSON (422 na validação, 500 com `{message}` numa falha inesperada).
+*   **Telas:** `kanban` e `list` ainda mostram dados demonstrativos do `TenantCrmController`; a ligação às rotas abaixo fica para a `003-crm-funil-telas`.
+*   **Limites de requisição:** `crm-lookup` (30 por minuto) nas buscas e `crm-quick-contact` (10 por minuto) no cadastro rápido, definidos no `AppServiceProvider`, com a chave domínio do tenant + usuário.
+
+#### Telas (`TenantCrmController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão |
+| :--- | :--- | :--- | :--- |
+| **GET** | `/crm/kanban` | `tenant.crm.kanban` | `permission:crm.deals.view` |
+| **GET** | `/crm/list` | `tenant.crm.list` | `permission:crm.deals.view` |
+
+#### Oportunidades (`TenantCrmDealController`, `TenantCrmDealStageController`, `TenantCrmDealStatusController` e `TenantTransferCrmDealController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão | Ability |
+| :--- | :--- | :--- | :--- | :--- |
+| **POST** | `/crm/deals/store` | `tenant.crm.deals.store` | `permission:crm.deals.create` | — |
+| **PUT** | `/crm/deals/{id}` | `tenant.crm.deals.update` | `permission:crm.deals.edit` | `update` |
+| **DELETE** | `/crm/deals/{id}` | `tenant.crm.deals.destroy` | `permission:crm.deals.delete` | `update` |
+| **PATCH** | `/crm/deals/{id}/stage` | `tenant.crm.deals.stage` | `permission:crm.deals.edit` | `update` |
+| **PATCH** | `/crm/deals/{id}/pipeline` | `tenant.crm.deals.pipeline` | `permission:crm.deals.edit` | `update` |
+| **PATCH** | `/crm/deals/{id}/win` | `tenant.crm.deals.win` | `permission:crm.deals.edit` | `update` |
+| **PATCH** | `/crm/deals/{id}/lose` | `tenant.crm.deals.lose` | `permission:crm.deals.edit` | `update` |
+| **PATCH** | `/crm/deals/{id}/reopen` | `tenant.crm.deals.reopen` | `permission:crm.deals.edit` | `update` |
+| **PATCH** | `/crm/deals/{id}/owner` | `tenant.crm.deals.owner` | `permission:crm.deal_owners.edit` | `view` |
+
+#### Itens da oportunidade (`TenantCrmDealItemController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão | Ability |
+| :--- | :--- | :--- | :--- | :--- |
+| **POST** | `/crm/deals/{id}/items/store` | `tenant.crm.deals.items.store` | `permission:crm.deals.edit` | `update` |
+| **PUT** | `/crm/deals/{id}/items/{itemId}` | `tenant.crm.deals.items.update` | `permission:crm.deals.edit` | `update` |
+| **DELETE** | `/crm/deals/{id}/items/{itemId}` | `tenant.crm.deals.items.destroy` | `permission:crm.deals.edit` | `update` |
+
+#### Atividades (`TenantCrmActivityController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão | Ability |
+| :--- | :--- | :--- | :--- | :--- |
+| **POST** | `/crm/deals/{id}/activities/store` | `tenant.crm.deals.activities.store` | `permission:crm.deals.edit` | `view` |
+| **PUT** | `/crm/activities/{id}` | `tenant.crm.activities.update` | `permission:crm.deals.edit` | `updateActivity` |
+| **DELETE** | `/crm/activities/{id}` | `tenant.crm.activities.destroy` | `permission:crm.deals.edit` | `deleteActivity` |
+
+#### Funis e etapas (`TenantCrmPipelineController` e `TenantCrmStageController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão |
+| :--- | :--- | :--- | :--- |
+| **POST** | `/crm/pipelines/store` | `tenant.crm.pipelines.store` | `permission:crm.pipelines.create` |
+| **PUT** | `/crm/pipelines/{id}` | `tenant.crm.pipelines.update` | `permission:crm.pipelines.edit` |
+| **DELETE** | `/crm/pipelines/{id}` | `tenant.crm.pipelines.destroy` | `permission:crm.pipelines.delete` |
+| **PATCH** | `/crm/pipelines/{id}/default` | `tenant.crm.pipelines.default` | `permission:crm.pipelines.edit` |
+| **PATCH** | `/crm/pipelines/{id}/toggle-active` | `tenant.crm.pipelines.toggle-active` | `permission:crm.pipelines.edit` |
+| **POST** | `/crm/pipelines/{id}/stages/store` | `tenant.crm.pipelines.stages.store` | `permission:crm.pipelines.edit` |
+| **PATCH** | `/crm/pipelines/{id}/stages/reorder` | `tenant.crm.pipelines.stages.reorder` | `permission:crm.pipelines.edit` |
+| **PUT** | `/crm/stages/{id}` | `tenant.crm.stages.update` | `permission:crm.pipelines.edit` |
+| **PATCH** | `/crm/stages/{id}/toggle-active` | `tenant.crm.stages.toggle-active` | `permission:crm.pipelines.edit` |
+| **DELETE** | `/crm/stages/{id}` | `tenant.crm.stages.destroy` | `permission:crm.pipelines.edit` |
+
+#### Motivos de perda (`TenantCrmLossReasonController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão |
+| :--- | :--- | :--- | :--- |
+| **POST** | `/crm/loss-reasons/store` | `tenant.crm.loss-reasons.store` | `permission:crm.loss_reasons.create` |
+| **PUT** | `/crm/loss-reasons/{id}` | `tenant.crm.loss-reasons.update` | `permission:crm.loss_reasons.edit` |
+| **PATCH** | `/crm/loss-reasons/{id}/toggle-active` | `tenant.crm.loss-reasons.toggle-active` | `permission:crm.loss_reasons.edit` |
+| **DELETE** | `/crm/loss-reasons/{id}` | `tenant.crm.loss-reasons.destroy` | `permission:crm.loss_reasons.delete` |
+
+#### Contato rápido e buscas (`TenantStoreCrmQuickContactController` e `TenantCrmLookupController`)
+| Método | Rota | Nome da Rota | Middleware de Permissão |
+| :--- | :--- | :--- | :--- |
+| **POST** | `/crm/contacts/store` | `tenant.crm.contacts.store` | `permission:crm.deals.create` + `throttle:crm-quick-contact` |
+| **GET** | `/crm/lookups/contacts` | `tenant.crm.lookups.contacts` | `permission:crm.deals.create\|crm.deals.edit` + `throttle:crm-lookup` |
+| **GET** | `/crm/lookups/catalog-items` | `tenant.crm.lookups.catalog-items` | `permission:crm.deals.create\|crm.deals.edit` + `throttle:crm-lookup` |
+| **GET** | `/crm/lookups/owners` | `tenant.crm.lookups.owners` | `permission:crm.deal_owners.edit` + `throttle:crm-lookup` |
+
+> `contacts.store` responde `{contact: {id, name, type}}`: **201** quando cria, **200** quando o documento já é de um contato ativo. `lookups.contacts` recebe `q` (3 a 100 caracteres) e devolve `{contacts: [...]}` com `id`, `name`, `fantasy_name` e `type`, sem documento, telefone nem e-mail. `lookups.catalog-items` recebe `type` (`product`/`service`) e `q` e devolve `{items: [...]}` com `id`, `name` e `sell_value`, só dos disponíveis. `lookups.owners` devolve `{owners: [...]}` com `id` e `name` dos donos válidos.

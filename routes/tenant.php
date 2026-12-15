@@ -16,7 +16,16 @@ use App\Http\Controllers\TenantContractTypeController;
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\TenantConvertQuoteToProposalController;
 use App\Http\Controllers\TenantCostTypeController;
+use App\Http\Controllers\TenantCrmActivityController;
 use App\Http\Controllers\TenantCrmController;
+use App\Http\Controllers\TenantCrmDealController;
+use App\Http\Controllers\TenantCrmDealItemController;
+use App\Http\Controllers\TenantCrmDealStageController;
+use App\Http\Controllers\TenantCrmDealStatusController;
+use App\Http\Controllers\TenantCrmLookupController;
+use App\Http\Controllers\TenantCrmLossReasonController;
+use App\Http\Controllers\TenantCrmPipelineController;
+use App\Http\Controllers\TenantCrmStageController;
 use App\Http\Controllers\TenantDevelopmentController;
 use App\Http\Controllers\TenantDriveController;
 use App\Http\Controllers\TenantDriveFolderController;
@@ -60,7 +69,9 @@ use App\Http\Controllers\TenantServiceCategoryController;
 use App\Http\Controllers\TenantServiceController;
 use App\Http\Controllers\TenantSpendingFlowController;
 use App\Http\Controllers\TenantStageController;
+use App\Http\Controllers\TenantStoreCrmQuickContactController;
 use App\Http\Controllers\TenantSupplierController;
+use App\Http\Controllers\TenantTransferCrmDealController;
 use App\Http\Controllers\TenantUserController;
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\RedirectProposalRestrictedUsersMiddleware;
@@ -98,9 +109,54 @@ Route::middleware([
         Route::middleware(RedirectProposalRestrictedUsersMiddleware::class)->group(function () {
             Route::get('/dashboard', [TenantController::class, 'dashboard'])->name('tenant.dashboard');
 
-            // CRM (Prototipo Visual)
+            // CRM: as telas seguem no mock até a 003-crm-funil-telas
             Route::get('/crm/kanban', [TenantCrmController::class, 'kanban'])->name('tenant.crm.kanban')->middleware('permission:crm.deals.view');
             Route::get('/crm/list', [TenantCrmController::class, 'list'])->name('tenant.crm.list')->middleware('permission:crm.deals.view');
+
+            // CRM: oportunidades
+            Route::post('/crm/deals/store', [TenantCrmDealController::class, 'store'])->name('tenant.crm.deals.store')->middleware('permission:crm.deals.create');
+            Route::put('/crm/deals/{id}', [TenantCrmDealController::class, 'update'])->name('tenant.crm.deals.update')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::delete('/crm/deals/{id}', [TenantCrmDealController::class, 'destroy'])->name('tenant.crm.deals.destroy')->middleware('permission:crm.deals.delete')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/stage', [TenantCrmDealStageController::class, 'stage'])->name('tenant.crm.deals.stage')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/pipeline', [TenantCrmDealStageController::class, 'pipeline'])->name('tenant.crm.deals.pipeline')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/win', [TenantCrmDealStatusController::class, 'win'])->name('tenant.crm.deals.win')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/lose', [TenantCrmDealStatusController::class, 'lose'])->name('tenant.crm.deals.lose')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/reopen', [TenantCrmDealStatusController::class, 'reopen'])->name('tenant.crm.deals.reopen')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::patch('/crm/deals/{id}/owner', TenantTransferCrmDealController::class)->name('tenant.crm.deals.owner')->middleware('permission:crm.deal_owners.edit')->whereNumber('id');
+
+            // CRM: itens da oportunidade
+            Route::post('/crm/deals/{id}/items/store', [TenantCrmDealItemController::class, 'store'])->name('tenant.crm.deals.items.store')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::put('/crm/deals/{id}/items/{itemId}', [TenantCrmDealItemController::class, 'update'])->name('tenant.crm.deals.items.update')->middleware('permission:crm.deals.edit')->whereNumber(['id', 'itemId']);
+            Route::delete('/crm/deals/{id}/items/{itemId}', [TenantCrmDealItemController::class, 'destroy'])->name('tenant.crm.deals.items.destroy')->middleware('permission:crm.deals.edit')->whereNumber(['id', 'itemId']);
+
+            // CRM: atividades
+            Route::post('/crm/deals/{id}/activities/store', [TenantCrmActivityController::class, 'store'])->name('tenant.crm.deals.activities.store')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::put('/crm/activities/{id}', [TenantCrmActivityController::class, 'update'])->name('tenant.crm.activities.update')->middleware('permission:crm.deals.edit')->whereNumber('id');
+            Route::delete('/crm/activities/{id}', [TenantCrmActivityController::class, 'destroy'])->name('tenant.crm.activities.destroy')->middleware('permission:crm.deals.edit')->whereNumber('id');
+
+            // CRM: funis e etapas
+            Route::post('/crm/pipelines/store', [TenantCrmPipelineController::class, 'store'])->name('tenant.crm.pipelines.store')->middleware('permission:crm.pipelines.create');
+            Route::put('/crm/pipelines/{id}', [TenantCrmPipelineController::class, 'update'])->name('tenant.crm.pipelines.update')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::delete('/crm/pipelines/{id}', [TenantCrmPipelineController::class, 'destroy'])->name('tenant.crm.pipelines.destroy')->middleware('permission:crm.pipelines.delete')->whereNumber('id');
+            Route::patch('/crm/pipelines/{id}/default', [TenantCrmPipelineController::class, 'setDefault'])->name('tenant.crm.pipelines.default')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::patch('/crm/pipelines/{id}/toggle-active', [TenantCrmPipelineController::class, 'toggleActive'])->name('tenant.crm.pipelines.toggle-active')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::post('/crm/pipelines/{id}/stages/store', [TenantCrmStageController::class, 'store'])->name('tenant.crm.pipelines.stages.store')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::patch('/crm/pipelines/{id}/stages/reorder', [TenantCrmStageController::class, 'reorder'])->name('tenant.crm.pipelines.stages.reorder')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::put('/crm/stages/{id}', [TenantCrmStageController::class, 'update'])->name('tenant.crm.stages.update')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::patch('/crm/stages/{id}/toggle-active', [TenantCrmStageController::class, 'toggleActive'])->name('tenant.crm.stages.toggle-active')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+            Route::delete('/crm/stages/{id}', [TenantCrmStageController::class, 'destroy'])->name('tenant.crm.stages.destroy')->middleware('permission:crm.pipelines.edit')->whereNumber('id');
+
+            // CRM: motivos de perda
+            Route::post('/crm/loss-reasons/store', [TenantCrmLossReasonController::class, 'store'])->name('tenant.crm.loss-reasons.store')->middleware('permission:crm.loss_reasons.create');
+            Route::put('/crm/loss-reasons/{id}', [TenantCrmLossReasonController::class, 'update'])->name('tenant.crm.loss-reasons.update')->middleware('permission:crm.loss_reasons.edit')->whereNumber('id');
+            Route::patch('/crm/loss-reasons/{id}/toggle-active', [TenantCrmLossReasonController::class, 'toggleActive'])->name('tenant.crm.loss-reasons.toggle-active')->middleware('permission:crm.loss_reasons.edit')->whereNumber('id');
+            Route::delete('/crm/loss-reasons/{id}', [TenantCrmLossReasonController::class, 'destroy'])->name('tenant.crm.loss-reasons.destroy')->middleware('permission:crm.loss_reasons.delete')->whereNumber('id');
+
+            // CRM: cadastro rápido de contato e buscas
+            Route::post('/crm/contacts/store', TenantStoreCrmQuickContactController::class)->name('tenant.crm.contacts.store')->middleware(['permission:crm.deals.create', 'throttle:crm-quick-contact']);
+            Route::get('/crm/lookups/contacts', [TenantCrmLookupController::class, 'contacts'])->name('tenant.crm.lookups.contacts')->middleware(['permission:crm.deals.create|crm.deals.edit', 'throttle:crm-lookup']);
+            Route::get('/crm/lookups/catalog-items', [TenantCrmLookupController::class, 'catalogItems'])->name('tenant.crm.lookups.catalog-items')->middleware(['permission:crm.deals.create|crm.deals.edit', 'throttle:crm-lookup']);
+            Route::get('/crm/lookups/owners', [TenantCrmLookupController::class, 'owners'])->name('tenant.crm.lookups.owners')->middleware(['permission:crm.deal_owners.edit', 'throttle:crm-lookup']);
         });
 
         // Clients

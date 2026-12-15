@@ -18,6 +18,7 @@ Verificado em 2026-11-12.
 | V10 | P-08 | `bootstrap/app.php` (handler padrão) | Sem `report` para `QueryException`: o handler grava a mensagem completa de toda exceção não capturada. | Saída vazia. |
 | V11 | P-12 | `app/Utils/Utils.php` (`Utils`) | Classe do projeto sem sufixo de tipo. | Lista `Utils.php`. |
 | V12 | P-12 | `tests/Support/TenantRegistry.php` (`TenantRegistry`) | Classe do projeto sem sufixo de tipo. | Lista `TenantRegistry.php`. |
+| V13 | D-01 (convenções §7) | Controllers de escrita do CRM: `TenantCrmDealController`, `TenantCrmDealStageController`, `TenantCrmDealStatusController`, `TenantTransferCrmDealController`, `TenantCrmDealItemController`, `TenantCrmActivityController`, `TenantCrmPipelineController`, `TenantCrmStageController` e `TenantCrmLossReasonController` (`specs/002-crm-funil-vendas`, item 47) | O sucesso responde `redirect()->back()`, e não a rota da lista, que só nasce com a `003-crm-funil-telas`; o `Log::error` das exceções que não são `QueryException` não registra a mensagem. O `design.md` da 002 não declarou isso em "Afastamentos de convenção". Registrado na conclusão da 002 (drift report de 2026-12-15). | Lista os 9 arquivos (em 2026-12-15). |
 
 ## Comandos de verificação
 
@@ -34,6 +35,7 @@ Rodar na raiz do repositório.
 - **V10:** `grep -n "QueryException" bootstrap/app.php`
 - **V11:** `ls app/Utils`
 - **V12:** `ls tests/Support`
+- **V13:** `grep -l "back()->with('success'" app/Http/Controllers/TenantCrm*Controller.php app/Http/Controllers/TenantTransferCrmDealController.php`
 - **V7:**
 
 ```bash

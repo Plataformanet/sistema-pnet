@@ -86,12 +86,13 @@ test('provisioning grants the default permissions of the operational roles', fun
     $tenant = provisionTenantForPermissions('perm-defaults');
 
     $tenant->run(function () {
-        $documentsPermissions = Permission::where('name', 'like', 'documents.%')->pluck('name')->sort()->values()->all();
+        $documentsPermissions = Permission::where('name', 'like', 'documents.%')->pluck('name')->all();
+        $analystPermissions = collect([...$documentsPermissions, ...crmOperationalPermissionNames()])->sort()->values()->all();
         $analyst = Role::findByName(RolesEnum::ANALYST->label(), 'web');
         $partner = Role::findByName(RolesEnum::PARTNER->label(), 'web');
 
         expect($documentsPermissions)->not->toBeEmpty()
-            ->and($analyst->permissions->pluck('name')->sort()->values()->all())->toBe($documentsPermissions)
+            ->and($analyst->permissions->pluck('name')->sort()->values()->all())->toBe($analystPermissions)
             ->and($partner->hasPermissionTo('documents.proposals.create'))->toBeTrue()
             ->and(Role::findByName(RolesEnum::CLIENT->label(), 'web')->hasPermissionTo('documents.proposals.view'))->toBeTrue();
     });
@@ -121,5 +122,33 @@ test('sync command restores the permissions of the selected tenants', function (
 
     $tenant->run(function () {
         expect(Permission::where('name', 'settings.users.view')->exists())->toBeTrue();
+    });
+});
+
+test('provisioning grants the CRM defaults to the manager and the seller', function () {
+    $tenant = provisionTenantForPermissions('perm-crm-defaults');
+
+    $tenant->run(function () {
+        $crmPermissions = Permission::where('name', 'like', 'crm.%')->pluck('name')->sort()->values()->all();
+        $manager = Role::findByName(RolesEnum::MANAGER->label(), 'web');
+        $seller = Role::findByName(RolesEnum::SELLER->label(), 'web');
+
+        expect($crmPermissions)->toHaveCount(15)
+            ->and($manager->permissions->pluck('name')->sort()->values()->all())->toBe($crmPermissions)
+            ->and($seller->permissions->pluck('name')->sort()->values()->all())
+            ->toBe(crmOperationalPermissionNames());
+    });
+});
+
+test('applyCrmRoleDefaults does not touch a role that already has a CRM permission', function () {
+    $tenant = provisionTenantForPermissions('perm-crm-keep');
+
+    $tenant->run(function () {
+        $seller = Role::findByName(RolesEnum::SELLER->label(), 'web');
+        $seller->syncPermissions(['crm.deals.view']);
+
+        app(TenantPermissionService::class)->applyCrmRoleDefaults();
+
+        expect($seller->fresh()->permissions->pluck('name')->all())->toBe(['crm.deals.view']);
     });
 });
