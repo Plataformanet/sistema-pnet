@@ -619,3 +619,13 @@ Regra: **D-05**. Procedimento para criar, revisar, implementar e concluir uma fe
 6. **Afastamentos:** só na seção "Afastamentos de convenção" do `design.md` (copiada para o `plan.md`), com a seção destas convenções e o motivo. Valem se a feature chegou a Aprovada sem achado aberto sobre eles. Nunca afastam regra que só aponta para um princípio da constituição (ex.: regras 3 a 6, 8, 9, 11 e 12 da §1).
 7. **Implementação:** a mensagem de cada commit de código começa com `specs/NNN-nome: ` (ex.: `specs/004-webhook-banco: valida assinatura`), e o commit marca os itens do `tasks.md` concluídos.
 8. **Conclusão:** rodar o `egm-drift-report` sobre `specs/NNN-nome/` e sobre cada `docs/modulos/<modulo>/` que a feature tocou; corrigir, no commit `specs/NNN-nome: Concluída`, as divergências (no código ou em `docs/`); levar para estas convenções ou para `docs/` o que deve continuar valendo; marcar Concluída. A pasta passa a ser histórico.
+9. **Tarefas pequenas fora da D-05 (`egm-lite`):** o `egm-lite` substitui o fluxo dos itens 2 a 8 só quando a mudança não exige pasta pela D-05:
+   - correção de bug que restaura comportamento já descrito em `docs/` ou num `spec.md` (D-05, exceção b);
+   - mudança só de documentação (exceção c);
+   - mudança só em testes, sem efeito observável.
+
+   Refatorações não entram: seguem a skill `laravel-code-refactoring`, que exige pasta Aprovada. O `egm-lite` NÃO DEVE ser usado para uma mudança que a D-05 cobre. Se, na crítica ou na execução, a mudança se revelar de comportamento, ou se o comportamento correto do bug não estiver descrito, o agente para e a tarefa segue os itens 2 a 8. Na dúvida, pergunte ao usuário (§14).
+   - **Disparo:** só o usuário dispara o `egm-lite` (`/egm:egm-lite`) e os comandos `checklist`, `goldfish`/`review` e `exec`. O agente não avança de fase sozinho.
+   - **Checklist:** o `egm_lite_checklist.md` é escrito em pt-BR (D-02). Ele cita o trecho de `docs/` ou do `spec.md` que descreve o comportamento correto, quando for bug. Ao fim, o agente move o checklist para `specs/lite/AAAA-MM-DD_nome.md`, com `nome` em kebab-case e até 4 palavras, e o inclui no commit da mudança.
+   - **Revisão:** as revisões Goldfish do `egm-lite` não aplicam as skills do projeto e não substituem o gate do subagente `laravel-code-reviewer`, que continua obrigatório quando o diff muda PHP, Vue ou TypeScript.
+   - **Commit:** a mensagem começa com `lite/AAAA-MM-DD_nome: `. Testes e `docs/` seguem as mesmas regras de qualquer mudança: P-09 e D-02 (arquivo de `docs/` só muda com pedido explícito).

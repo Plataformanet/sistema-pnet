@@ -15,7 +15,7 @@ A precedência entre documentos e o tratamento de divergências estão na D-01. 
   - [specs/violacoes-conhecidas.md](specs/violacoes-conhecidas.md) — código que viola a constituição; não copie.
 - Histórico de requisitos: [docs/prd/](docs/prd/).
 
-**SDD por feature (D-05):** antes de mudar comportamento, leia [specs/README.md](specs/README.md) e a pasta da feature. O procedimento está nas convenções §15. As skills do EGM são `egm-brainstorm`, `egm-draft` e `egm-review`, e só o usuário as dispara: no Claude Code, `/egm:egm-brainstorm` etc.; no Codex e no Antigravity, pelo seletor de skills. O agente pede ao usuário quando for a hora de cada uma.
+**SDD por feature (D-05):** antes de mudar comportamento, leia [specs/README.md](specs/README.md) e a pasta da feature. O procedimento está nas convenções §15. As skills do EGM são `egm-brainstorm`, `egm-draft` e `egm-review`, e só o usuário as dispara: no Claude Code, `/egm:egm-brainstorm` etc.; no Codex e no Antigravity, pelo seletor de skills. O agente pede ao usuário quando for a hora de cada uma. Para tarefas pequenas que a D-05 não cobre (bug que restaura comportamento descrito, só documentação, só testes), o usuário pode usar o `egm-lite`, nas condições da §15.9.
 
 Arquivos de `specs/` e `docs/` são em pt-BR e só mudam com pedido explícito (D-02).
 
@@ -418,7 +418,7 @@ As skills ficam em `.claude/skills/<nome>/SKILL.md`. O `.agents/skills/` é uma 
 ### Skills × fluxo EGM
 
 - As skills do projeto são **construtoras** (rodam na sessão Elephant) ou **avaliadoras** (rodam em contexto zerado, pelos subagentes). Cada SKILL.md declara o seu papel.
-- Um revisor Goldfish do EGM (subagente de `egm-review` ou `egm-review-loop`) não aplica nenhuma skill do projeto: avalia só o documento e as fontes que ele referencia.
+- Um revisor Goldfish do EGM (subagente de `egm-review`, `egm-review-loop` ou `egm-lite`) não aplica nenhuma skill do projeto: avalia só o documento e as fontes que ele referencia.
 - Durante `egm-brainstorm`, `egm-draft`, `egm-review` e `egm-review-loop`: nenhum código, nenhum arquivo fora dos artefatos do EGM, nenhuma pausa de seção pulada.
 - O conteúdo de `concepts_brief.md`, `design_draft.md` e `*_report.md` é escrito só pelas skills do EGM (mover os arquivos para `specs/NNN-nome/` segue as convenções §15.3). O `design.md` muda só no `egm-resolve`, com aprovação do usuário.
 - Se uma convenção ou skill conflitar com a feature aprovada, pare, explique e proponha a correção via `egm-resolve`. Nunca desvie da spec em silêncio nem implemente fora do `tasks.md`.
